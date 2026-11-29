@@ -6,12 +6,12 @@
     "repository": "mattpocock/skills",
     "branch": "main",
     "path": ".",
-    "commit": "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+    "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
   },
   "marketplace": {
     "description": "Matt Pocock's agent skills for real engineering (grilling, spec/ticket flows, TDD, code review, domain modelling and more)."
   },
   "integrity": {
-    "contentHash": "2a96fc480321698b6016ff2d1e31e7cdcda183c09a7debf090bfafe615d5884f"
+    "contentHash": "9beafb8e6ab414bc6177ccb4363b2bf99974b85b1fd2ae243359652bf51f64d4"
   }
 }
