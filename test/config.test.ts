@@ -12,7 +12,7 @@ test('initial sources, defaults, all exclusions and empty selected', () => {
   assert.deepEqual(initial.sources.map(s => s.repository), [
     'DietrichGebert/ponytail', 'mattpocock/skills', 'obra/superpowers', 'anthropics/claude-plugins-official',
     'anthropics/knowledge-work-plugins', 'talkstream/ru-text',
-    'fcakyon/claude-codex-settings', 'rehan-remade/universal-modder',
+    'fcakyon/claude-codex-settings', 'rehan-remade/universal-modder', 'gamedev-skills/awesome-gamedev-agent-skills',
   ]);
   assert(initial.sources.every(s => s.branch === 'main'));
   assert.equal(initial.limits.maxPluginSizeMb, 50);

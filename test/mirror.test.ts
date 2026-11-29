@@ -258,6 +258,28 @@ test('marketplace LSP configuration makes a manifest-less package installable in
   assert.equal(catalog.plugins[0].strict, false);
 });
 
+test('sync preserves marketplace skills and supplies a Codex manifest for a manifest-less bundle', t => {
+  const source = repo(t);
+  const skills = ['./router', './skills/engine/example'];
+  for (const path of skills) save(source, `${path.slice(2)}/SKILL.md`, '# Example\n');
+  const entry = { name: 'alpha', source: './', strict: false, skills };
+  save(source, '.claude-plugin/marketplace.json', json({ plugins: [entry] }));
+  commit(source);
+
+  const root = mirror(t);
+  const result = sync(t, root, source);
+  const accepted = validate(result.root).accepted.get('alpha');
+  assert.deepEqual(accepted.marketplace.skills, skills);
+  assert.equal(accepted.info.skills, './skills/');
+  assert(accepted.files.some(file => file.path === 'skills/router/SKILL.md'));
+  const catalog = JSON.parse(readFileSync(join(result.root, '.claude-plugin/marketplace.json'), 'utf8'));
+  assert.deepEqual(catalog.plugins[0], { ...entry, source: './plugins/alpha' });
+
+  save(source, '.claude-plugin/marketplace.json', json({ plugins: [{ ...entry, skills: ['./missing'] }] }));
+  commit(source);
+  assert.throws(() => sync(t, root, source), /missing local reference missing\/SKILL.md/);
+});
+
 test('hash includes all bytes, path and executable mode; metadata tracks explicit origin changes', () => {
   const files = pkg();
   assert.equal(contentHash(files), contentHash([...files].reverse()));

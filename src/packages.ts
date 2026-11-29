@@ -32,6 +32,7 @@ export function selectPlugins(source, snapshot, limits) {
       check(typeof entry.strict === 'boolean', `${source.id}/${n}.strict`, 'expected boolean');
       marketplace.strict = entry.strict;
     }
+    if (entry.skills !== undefined) marketplace.skills = entry.skills;
     if (entry.lspServers !== undefined) {
       check(entry.lspServers && typeof entry.lspServers === 'object' && !Array.isArray(entry.lspServers), `${source.id}/${n}.lspServers`, 'expected object');
       marketplace.lspServers = entry.lspServers;
@@ -72,8 +73,24 @@ export function readPackage(snapshot, plugin, limits, omit = []) {
     return { path: entry.path.slice(prefix.length), mode: entry.mode, data: readBlob(snapshot.root, entry, limits.maxFileSizeMb * 1048576, true) };
   });
   validatePackage(files, plugin.name, limits, plugin.marketplace);
-  return files.filter(file => !omitted(file.path, omit));
+  const generated = [];
+  if (plugin.marketplace?.skills && !files.some(file => manifestPaths.includes(file.path))) {
+    const { name, marketplace: { description } } = plugin;
+    const manifest = { name, description, skills: './skills/' };
+    for (const skill of plugin.marketplace.skills) {
+      const path = safePath(skill, `${name}.skills`);
+      if (path.startsWith('skills/')) continue;
+      const target = `skills/${path.split('/').at(-1)}`;
+      for (const file of files.filter(file => file.path.startsWith(`${path}/`))) {
+        generated.push({ ...file, path: `${target}${file.path.slice(path.length)}` });
+      }
+    }
+    generated.push({ path: '.codex-plugin/plugin.json', mode: '100644', data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) });
+  }
+  return files.concat(generated).filter(file => !omitted(file.path, omit));
 }
+
+const manifestPaths = ['plugin.json', '.claude-plugin/plugin.json', '.codex-plugin/plugin.json'];
 
 // Resolve only against the selected Git tree, never through the host filesystem.
 export function resolveLinks(files) {
@@ -155,7 +172,14 @@ export function validatePackage(files, pluginName, limits, marketplace = {}) {
   }
   for (const key of directories.keys()) check(!paths.has(key), pluginName, 'file/directory collision');
   const links = resolveLinks(files);
-  const manifestPaths = ['plugin.json', '.claude-plugin/plugin.json', '.codex-plugin/plugin.json'];
+  if (marketplace.skills !== undefined) {
+    check(Array.isArray(marketplace.skills), pluginName, 'expected marketplace skills array');
+    for (const skill of marketplace.skills) {
+      const label = `${pluginName}.skills`;
+      const path = `${safePath(skill, label)}/SKILL.md`;
+      check(paths.get(path.toLowerCase()) === path, label, `missing local reference ${path}`);
+    }
+  }
   const manifests = files.filter(f => manifestPaths.includes(f.path));
   check(manifests.length > 0 || files.some(f => /(?:^|\/)SKILL\.md$/.test(f.path)
     || /^(rules|agents|commands|hooks)\/.+/.test(f.path) || ['.mcp.json', 'mcp.json'].includes(f.path))

@@ -80,6 +80,16 @@
       "plugins": [
         { "name": "universal-modder", "path": "." }
       ]
+    },
+    {
+      "id": "gamedev-skills",
+      "type": "marketplace",
+      "repository": "gamedev-skills/awesome-gamedev-agent-skills",
+      "branch": "main",
+      "selection": "selected",
+      "plugins": [
+        { "name": "gamedev" }
+      ]
     }
   ],
   "limits": { "maxFileSizeMb": 7, "maxPluginSizeMb": 50 },

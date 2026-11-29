@@ -121,7 +121,7 @@ export function readAccepted(root, config) {
     object(metadata.integrity, ['contentHash'], `${filename}.integrity`);
     check(/^[a-f0-9]{64}$/.test(metadata.integrity.contentHash), filename, 'invalid content hash');
     const marketplace = metadata.marketplace ?? {};
-    object(marketplace, ['description', 'version', 'strict', 'lspServers'], `${filename}.marketplace`);
+    object(marketplace, ['description', 'version', 'strict', 'lspServers', 'skills'], `${filename}.marketplace`);
     if (marketplace.description !== undefined) check(typeof marketplace.description === 'string', `${filename}.marketplace.description`, 'expected string');
     if (marketplace.version !== undefined) check(typeof marketplace.version === 'string', `${filename}.marketplace.version`, 'expected string');
     if (marketplace.strict !== undefined) check(typeof marketplace.strict === 'boolean', `${filename}.marketplace.strict`, 'expected boolean');
@@ -145,6 +145,7 @@ export function catalogs(config, accepted) {
       ...(p.info.version ?? p.marketplace?.version ? { version: p.info.version ?? p.marketplace.version } : {}),
       ...(p.marketplace?.strict === false ? { strict: false } : {}),
       ...(p.marketplace?.lspServers ? { lspServers: p.marketplace.lspServers } : {}),
+      ...(p.marketplace?.skills ? { skills: p.marketplace.skills } : {}),
     })) }),
     json({ name: config.marketplace.name, interface: { displayName: config.marketplace.name }, plugins: entries.map(([n]) => ({
       name: n, source: { source: 'local', path: `./plugins/${n}` },
