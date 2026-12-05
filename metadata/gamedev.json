@@ -6,7 +6,7 @@
     "repository": "gamedev-skills/awesome-gamedev-agent-skills",
     "branch": "main",
     "path": ".",
-    "commit": "93d39af1870675611f2542b4aa417cd42b2314a0"
+    "commit": "523eb36dee00ab9c4c1d7a5eff1406e49ea5bc10"
   },
   "marketplace": {
     "description": "Everything: the master router plus all 79 game-dev skills across every engine, discipline, genre, and workflow.",
@@ -95,6 +95,6 @@
     ]
   },
   "integrity": {
-    "contentHash": "17923d1672e8295e343c70daf3b9889a9b1c84faca20f8a1d6c9454b2978aba9"
+    "contentHash": "ad7dd549dc28dbd620b942ca41cc981292f0e4001926fcb0b1455855209b5c2d"
   }
 }
