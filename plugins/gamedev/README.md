@@ -15,6 +15,8 @@ writes code.
 npx skills add gamedev-skills/awesome-gamedev-agent-skills
 ```
 
+Open-source game development skills for AI coding agents. Created by [Abhishek Barali](https://github.com/AbhishekBarali).
+
 [![Latest release](https://img.shields.io/github/v/release/gamedev-skills/awesome-gamedev-agent-skills)](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/releases/latest)
 [![skills.sh installs](https://skills.sh/b/gamedev-skills/awesome-gamedev-agent-skills)](https://skills.sh/gamedev-skills/awesome-gamedev-agent-skills)
 [![Engines checked](https://img.shields.io/badge/engines%20checked-2026--11--11-brightgreen)](docs/VERSION-SUPPORT.md)
@@ -42,7 +44,18 @@ task skills before it writes code.
 
 ## Sponsors
 
-<!-- Two sponsors per row. Banners are 960x480 PNGs in docs/assets/sponsors/. -->
+<!-- Featured sponsor first: one full-width banner (2:1 PNG, shown at width 820), not side by side
+     with anything. Then standard sponsors, two per row (960x480 PNGs). All banners live in
+     docs/assets/sponsors/. -->
+<p align="center">
+  <a href="https://mable.gg/mcp?utm_source=agds&amp;utm_medium=sponsorship&amp;utm_campaign=agds_readme_2612&amp;ref=agds-sponsor">
+    <img src="docs/assets/sponsors/mable.png" width="820"
+         alt="Made a game? Publish on Mable and get players. Mable MCP: assets, publishing, players and analytics.">
+  </a>
+  <br>
+  <sub>Sponsored · <a href="https://mable.gg/mcp?utm_source=agds&amp;utm_medium=sponsorship&amp;utm_campaign=agds_readme_2612&amp;ref=agds-sponsor">Mable</a></sub>
+</p>
+
 <table>
   <tr>
     <td align="center" width="50%">

@@ -6,9 +6,9 @@
     "repository": "talkstream/ru-text",
     "branch": "main",
     "path": ".",
-    "commit": "e398aec9e6f02d1bf28ae5a79a118e2404d52e90"
+    "commit": "5b9fb435921d30e21adb5adb7103dcf64584b59c"
   },
   "integrity": {
-    "contentHash": "50d065e6ba76ba6f64be24d6a75d80b76917b6520614577d4a1d82f386afcaec"
+    "contentHash": "d793594c2588561863ec79649c746c019c4486da3edc673d92c292b7e46c8e0b"
   }
 }
