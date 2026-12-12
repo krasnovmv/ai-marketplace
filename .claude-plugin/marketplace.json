@@ -120,7 +120,7 @@
       "name": "ponytail",
       "source": "./plugins/ponytail",
       "description": "Lazy senior dev mode. Forces the simplest, shortest solution that actually works: YAGNI, stdlib first, no unrequested abstractions.",
-      "version": "5.3.3"
+      "version": "5.4.0"
     },
     {
       "name": "productivity",
@@ -144,7 +144,13 @@
       "name": "superpowers",
       "source": "./plugins/superpowers",
       "description": "An agentic skills framework & software development methodology that works: planning, TDD, debugging, and collaboration workflows.",
-      "version": "7.0.2"
+      "version": "7.1.0"
+    },
+    {
+      "name": "tokeneconomizer",
+      "source": "./plugins/tokeneconomizer",
+      "description": "Experience-driven black-box cost control for coding agents: micro-skills (short repository facts learned from earlier sessions) injected at session start, tool pruning that turns off capabilities a repository's sessions never use (in the project's .codex/config.toml; one command gives them back), and a guard that redirects a turn stuck in a failing loop.",
+      "version": "0.1.0"
     },
     {
       "name": "typescript-lsp",

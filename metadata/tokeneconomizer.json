@@ -1,0 +1,17 @@
+{
+  "name": "tokeneconomizer",
+  "source": {
+    "id": "tokeneconomizer",
+    "type": "marketplace",
+    "repository": "microsoft/TokenEconomizer",
+    "branch": "main",
+    "path": "plugin",
+    "commit": "7993da53b42288263e2837c96707a2fc30f90066"
+  },
+  "marketplace": {
+    "description": "Micro-skills learned per repository, tool pruning of tools a repository never uses (one command gives them back), and a failure-loop guard."
+  },
+  "integrity": {
+    "contentHash": "73f6358c834d993cb74e74281415b7f1abf6c80bb6b6d64975e8b4e334fb3079"
+  }
+}
