@@ -125,6 +125,18 @@
       "category": "Productivity"
     },
     {
+      "name": "tokeneconomizer",
+      "source": {
+        "source": "local",
+        "path": "./plugins/tokeneconomizer"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
       "name": "typescript-lsp",
       "source": {
         "source": "local",
