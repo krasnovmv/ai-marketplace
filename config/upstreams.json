@@ -1,6 +1,7 @@
 {
   "marketplace": {
     "name": "ai-marketplace",
+    "description": "A curated mirror of plugins for Claude and Codex.",
     "owner": { "name": "krasnovmv" }
   },
   "sources": [
@@ -78,7 +79,7 @@
       "branch": "main",
       "selection": "selected",
       "plugins": [
-        { "name": "universal-modder", "path": "." }
+        { "name": "universal-modder", "path": ".", "claudeVersionFromCodex": true }
       ]
     },
     {

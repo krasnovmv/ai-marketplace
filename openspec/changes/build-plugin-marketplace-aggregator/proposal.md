@@ -37,4 +37,4 @@
 
 ## Impact
 
-Будут добавлены `config/upstreams.json`, `plugins/`, `metadata/`, `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, команды Node.js и два workflow GitHub Actions. Планируемый стек: Node.js 22+, ESM JavaScript, npm и Git; стандартная библиотека покрывает базовые операции. README опишет настройку зеркала, подключение обоих клиентов и обновление установленных копий. Существующие `.agents/skills/` и инструкции агентов не относятся к генерируемым данным.
+Будут добавлены `config/upstreams.json`, `plugins/`, `metadata/`, `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, команды Node.js и два workflow GitHub Actions. Планируемый стек: Node.js 26+, ESM JavaScript, npm и Git; стандартная библиотека покрывает базовые операции. README опишет настройку зеркала, подключение обоих клиентов и обновление установленных копий. Существующие `.agents/skills/` и инструкции агентов не относятся к генерируемым данным.

@@ -3,6 +3,7 @@
   "owner": {
     "name": "krasnovmv"
   },
+  "description": "A curated mirror of plugins for Claude and Codex.",
   "plugins": [
     {
       "name": "data",

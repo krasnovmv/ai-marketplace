@@ -7,13 +7,24 @@ const botEmail = '41898282+github-actions[bot]@users.noreply.github.com';
 const commitMessage = 'chore: sync upstream plugins\n\nMarketplace-Sync: v1';
 const marker = '<!-- marketplace-sync:v1 -->';
 
-export function managedPath(path) {
+export type ApiRequest = { method?: string; body?: Record<string, string>; missing?: boolean };
+type Candidate = {
+  root: string | null; base: string; changed: string[];
+  reports: { name: string; repository: string; status: string; accepted: string | null; checked: string | null }[];
+};
+type Publisher = {
+  repo: string; defaultBranch: string; initialBot: string | null;
+  api: (path: string, request?: ApiRequest) => Promise<any>;
+  runGit?: (root: string, args: string[]) => Buffer;
+};
+
+export function managedPath(path: string) {
   if (catalogPaths.includes(path)) return true;
   safePath(path);
   return /^(plugins\/[a-z0-9]+(?:-[a-z0-9]+)*\/.+|metadata\/[a-z0-9]+(?:-[a-z0-9]+)*\.json)$/.test(path);
 }
 
-export function assertBotCommit(root, head, base, runGit = git) {
+export function assertBotCommit(root: string, head: string, base: string, runGit: Publisher['runGit'] = git) {
   const parents = runGit(root, ['rev-list', '--parents', '-n', '1', head]).toString().trim().split(' ');
   check(parents.length === 2, botBranch, 'foreign or merged commits; refusing to overwrite');
   runGit(root, ['merge-base', '--is-ancestor', parents[1], base]);
@@ -23,7 +34,7 @@ export function assertBotCommit(root, head, base, runGit = git) {
   check(paths.length > 0 && paths.every(managedPath), botBranch, 'commit contains unmanaged paths');
 }
 
-export function reportBody(result, repo) {
+export function reportBody(result: Candidate, repo: string) {
   return `${marker}\nUpdates from verified upstream revisions. Merge remains manual.\n\n`
     + '| Plugin | Status | Accepted SHA | Checked SHA |\n|---|---|---|---|\n'
     + result.reports.map(r => {
@@ -32,7 +43,7 @@ export function reportBody(result, repo) {
     }).join('\n') + '\n';
 }
 
-export async function publishCandidate(result, { repo, defaultBranch, initialBot, api, runGit = git }) {
+export async function publishCandidate(result: Candidate, { repo, defaultBranch, initialBot, api, runGit = git }: Publisher) {
   repository(repo, 'GITHUB_REPOSITORY');
   branch(defaultBranch, 'DEFAULT_BRANCH');
   check(result.root && /^[a-f0-9]{40}$/.test(result.base), 'candidate', 'validated candidate required');

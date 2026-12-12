@@ -1,44 +1,49 @@
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { check, name, object, parseJson, readConfig, repository, branch, safePath } from './config.ts';
-import { fetchSource, git, indexFile, readBlob, readTree, temporary } from './git.ts';
-import { checkOrigin, contentHash, metadataFor, omitted, readPackage, resolveLinks, selectPlugins, stillWanted, validatePackage } from './packages.ts';
+import { check, name, object, json, parseJson, readConfig, repository, branch, safePath } from './config.ts';
+import { fetchSource, git, indexFiles, readBlobs, readTree, type Entry, temporary } from './git.ts';
+import { checkOrigin, contentHash, hasCopies, metadataFor, omitted, readPackage, resolveLinks, selectPlugins, stillWanted, validatePackage } from './packages.ts';
+
+import type { Config, Limits } from './config.ts';
+import type { Manifest, Metadata, PackageFile } from './packages.ts';
+
+type CatalogItem = { info: Manifest; marketplace?: Manifest };
+type Accepted = CatalogItem & { metadata: Metadata; files: PackageFile[]; raw: Buffer };
 
 export const catalogPaths = ['.claude-plugin/marketplace.json', '.agents/plugins/marketplace.json'];
-export const json = value => `${JSON.stringify(value, null, 2)}\n`;
 
-function checkedPath(root, path, allowLeafLink = false) {
+function checkedPath(root: string, path: string, allowLeafLink = false) {
   safePath(path);
   let current = root;
   for (const part of path.split('/')) {
     current = join(current, part);
     try { check(allowLeafLink && current === join(root, path) || !lstatSync(current).isSymbolicLink(), path, 'symlink/junction is unsupported'); }
-    catch (error) { if (error.code === 'ENOENT') break; throw error; }
+    catch (error) { if (error instanceof Error && 'code' in error && error.code === 'ENOENT') break; throw error; }
   }
   return join(root, path);
 }
 
-function read(root, path) {
+function read(root: string, path: string) {
   const full = checkedPath(root, path);
   check(lstatSync(full).isFile(), path, 'expected regular file');
   return readFileSync(full);
 }
 
-function children(root, path) {
+function children(root: string, path: string) {
   const full = checkedPath(root, path);
   if (!existsSync(full)) return [];
   check(lstatSync(full).isDirectory(), path, 'expected directory');
   return readdirSync(full).sort();
 }
 
-export function write(root, path, data, mode = '100644') {
+export function write(root: string, path: string, data: string | Buffer, mode = '100644') {
   const full = checkedPath(root, path);
   if (existsSync(full)) check(lstatSync(full).isFile(), path, 'expected regular file');
   mkdirSync(dirname(full), { recursive: true });
   if (mode === '120000' && process.platform !== 'win32') {
     check(!existsSync(full), path, 'symlink destination already exists');
-    symlinkSync(data.toString('utf8'), full);
+    symlinkSync(data.toString(), full);
     return;
   }
   // Windows: Git-compatible target-text checkout; index retains mode 120000 and exact bytes.
@@ -46,10 +51,10 @@ export function write(root, path, data, mode = '100644') {
   if (process.platform !== 'win32') chmodSync(full, mode === '100755' ? 0o755 : 0o644);
 }
 
-export function localFiles(root, pluginName, limits) {
+export function localFiles(root: string, pluginName: string, limits: Limits, head: Entry[]) {
   const prefix = `plugins/${pluginName}`;
-  const trackedFiles = new Map();
-  const committedFiles = new Map();
+  const trackedFiles = new Map<string, Pick<Entry, 'mode' | 'oid'>>();
+  const committedFiles = new Map<string, Entry>();
   const metadataPath = `metadata/${pluginName}.json`;
   const tracked = git(root, ['ls-files', '--stage', '-z', '--', prefix, metadataPath]).toString();
   for (const entry of tracked.split('\0').filter(Boolean)) {
@@ -60,17 +65,16 @@ export function localFiles(root, pluginName, limits) {
   // Git for Windows may turn a checked-out symlink into a regular CRLF text file
   // and report it as 100644 in the index. HEAD remains the authoritative record.
   if (process.platform === 'win32') {
-    const head = readTree(root, 'HEAD');
     // A staged package update can replace a committed link with a regular file.
     const samePackage = head.find(e => e.path === metadataPath)?.oid === trackedFiles.get(metadataPath)?.oid;
     for (const entry of samePackage ? head : []) {
       if (entry.path.startsWith(`${prefix}/`)) committedFiles.set(entry.path, entry);
     }
   }
-  const blob = oid => git(root, ['cat-file', 'blob', oid], { maxBuffer: limits.maxFileSizeMb * 1048576 + 1 });
-  const files = [];
+  const blob = (oid: string) => git(root, ['cat-file', 'blob', oid], { maxBuffer: limits.maxFileSizeMb * 1048576 + 1 });
+  const files: PackageFile[] = [];
   let total = 0;
-  function visit(path) {
+  function visit(path: string) {
     const full = checkedPath(root, path, true);
     const stat = lstatSync(full);
     if (stat.isDirectory()) {
@@ -106,9 +110,11 @@ export function localFiles(root, pluginName, limits) {
   return files;
 }
 
-export function readAccepted(root, config) {
-  const accepted = new Map();
-  for (const filename of children(root, 'metadata')) {
+export function readAccepted(root: string, config: Config) {
+  const accepted = new Map<string, Accepted>();
+  const names = children(root, 'metadata');
+  const head = process.platform === 'win32' && names.length ? readTree(root, 'HEAD') : [];
+  for (const filename of names) {
     check(filename.endsWith('.json'), `metadata/${filename}`, 'unknown metadata file');
     const pluginName = name(filename.slice(0, -5), 'metadata filename');
     const raw = read(root, `metadata/${filename}`);
@@ -130,10 +136,10 @@ export function readAccepted(root, config) {
     if (marketplace.version !== undefined) check(typeof marketplace.version === 'string', `${filename}.marketplace.version`, 'expected string');
     if (marketplace.strict !== undefined) check(typeof marketplace.strict === 'boolean', `${filename}.marketplace.strict`, 'expected boolean');
     if (marketplace.lspServers !== undefined) check(marketplace.lspServers && typeof marketplace.lspServers === 'object' && !Array.isArray(marketplace.lspServers), `${filename}.marketplace.lspServers`, 'expected object');
-    const files = localFiles(root, pluginName, config.limits);
+    const files = localFiles(root, pluginName, config.limits, head);
     const info = validatePackage(files, pluginName, config.limits, marketplace);
     check(contentHash(files) === metadata.integrity.contentHash, `plugins/${pluginName}`, 'content hash mismatch');
-    accepted.set(pluginName, { metadata, raw, files, info, marketplace });
+    accepted.set(pluginName, { metadata: metadata as Metadata, raw, files, info, marketplace });
   }
   for (const pluginName of children(root, 'plugins')) {
     check(accepted.has(pluginName), `plugins/${pluginName}`, 'unknown occupied path without metadata');
@@ -141,12 +147,12 @@ export function readAccepted(root, config) {
   return accepted;
 }
 
-export function catalogs(config, accepted) {
+export function catalogs(config: Config, accepted: ReadonlyMap<string, CatalogItem>) {
   const entries = [...accepted.entries()].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   return [
-    json({ name: config.marketplace.name, owner: config.marketplace.owner, plugins: entries.map(([n, p]) => ({
-      name: n, source: `./plugins/${n}`, ...(p.info.description ?? p.marketplace?.description ? { description: p.info.description ?? p.marketplace.description } : {}),
-      ...(p.info.version ?? p.marketplace?.version ? { version: p.info.version ?? p.marketplace.version } : {}),
+    json({ name: config.marketplace.name, owner: config.marketplace.owner, description: config.marketplace.description, plugins: entries.map(([n, p]) => ({
+      name: n, source: `./plugins/${n}`, ...(p.info.description ?? p.marketplace?.description ? { description: p.info.description ?? p.marketplace?.description } : {}),
+      ...(p.info.version ?? p.marketplace?.version ? { version: p.info.version ?? p.marketplace?.version } : {}),
       ...(p.marketplace?.strict === false ? { strict: false } : {}),
       ...(p.marketplace?.lspServers ? { lspServers: p.marketplace.lspServers } : {}),
       ...(p.marketplace?.skills ? { skills: p.marketplace.skills } : {}),
@@ -158,24 +164,28 @@ export function catalogs(config, accepted) {
   ];
 }
 
-export function validate(root, config = readConfig(root), { bootstrap = false } = {}) {
+export function validate(root: string, config = readConfig(root), { bootstrap = false } = {}) {
   const accepted = readAccepted(root, config);
   const expected = catalogs(config, accepted);
   for (let i = 0; i < catalogPaths.length; i++) {
     if (bootstrap && accepted.size === 0 && !existsSync(checkedPath(root, catalogPaths[i]))) continue;
     check(read(root, catalogPaths[i]).equals(Buffer.from(expected[i])), catalogPaths[i], 'catalog differs; run npm run generate');
   }
-  const pending = config.sources.some(s => s.enabled && ![...accepted.values()].some(p => p.metadata.source.id === s.id))
+  const pending = config.sources.some(s => s.enabled && s.selection === 'all' && ![...accepted.values()].some(p => p.metadata.source.id === s.id))
     || [...accepted.values()].some(p => p.files.some(f => omitted(f.path, config.omit[p.metadata.name] ?? [])))
     || [...accepted.values()].some(p => !stillWanted(p.metadata, config) || !config.sources.some(s =>
       s.id === p.metadata.source.id && s.repository === p.metadata.source.repository && s.branch === p.metadata.source.branch
       && s.type === p.metadata.source.type && (s.selection === 'all' || s.plugins.some(w => w.enabled && w.name === p.metadata.name
         && (s.type !== 'repository' || w.path === p.metadata.source.path)))))
-    || config.sources.some(s => s.enabled && s.selection === 'selected' && s.plugins.some(p => p.enabled && !accepted.has(p.name)));
+    || config.sources.some(s => s.enabled && s.selection === 'selected' && s.plugins.some(p => {
+      if (!p.enabled) return false;
+      const files = accepted.get(p.name)?.files;
+      return !files || !hasCopies(files, p.copy);
+    }));
   return { accepted, pending };
 }
 
-export function generate(root) {
+export function generate(root: string) {
   const config = readConfig(root);
   const accepted = readAccepted(root, config);
   const output = catalogs(config, accepted);
@@ -184,7 +194,7 @@ export function generate(root) {
   catalogPaths.forEach((path, i) => write(root, path, output[i]));
 }
 
-export function prepare(root, { fetch = fetchSource, dryRun = false } = {}) {
+export function prepare(root: string, { fetch = fetchSource, dryRun = false } = {}) {
   root = resolve(root);
   const config = readConfig(root);
   validate(root, config, { bootstrap: true });
@@ -195,8 +205,10 @@ export function prepare(root, { fetch = fetchSource, dryRun = false } = {}) {
   try {
     git(candidate.root, ['clone', '--no-hardlinks', '--no-checkout', '--template=', '--', root, candidate.root]);
     git(candidate.root, ['read-tree', base]);
-    const baseFiles = readTree(candidate.root, base).map(entry => ({ ...entry,
-      data: readBlob(candidate.root, entry, 64 * 1048576, entry.path.startsWith('plugins/')) }));
+    const entries = readTree(candidate.root, base);
+    for (const e of entries) check(e.mode !== '120000' || e.path.startsWith('plugins/'), e.path, 'unsupported Git mode');
+    const blobs = readBlobs(candidate.root, entries, 64 * 1048576, true);
+    const baseFiles = entries.map((entry, i) => ({ ...entry, data: blobs[i] }));
     const linkedPackages = new Set(baseFiles.filter(f => f.mode === '120000').map(f => f.path.split('/')[1]));
     for (const n of linkedPackages) {
       name(n, 'package name');
@@ -208,7 +220,7 @@ export function prepare(root, { fetch = fetchSource, dryRun = false } = {}) {
     }
     const previousConfig = existsSync(join(candidate.root, 'config/upstreams.json')) ? readConfig(candidate.root) : config;
     const { accepted: old } = validate(candidate.root, previousConfig, { bootstrap: true });
-    const next = new Map();
+    const next = new Map<string, Accepted>();
     for (const source of config.sources.filter(s => s.enabled)) {
       // No network is necessary for an explicitly empty selection.
       if (source.selection === 'selected' && !source.plugins.some(p => p.enabled)) continue;
@@ -226,7 +238,7 @@ export function prepare(root, { fetch = fetchSource, dryRun = false } = {}) {
             accepted: previous?.metadata.source.commit ?? null, checked: snapshot.commit });
         }
       } catch (error) {
-        throw new Error(`${source.id}: BROKEN: ${error.message}`);
+        throw new Error(`${source.id}: BROKEN: ${error instanceof Error ? error.message : String(error)}`);
       } finally { snapshot.cleanup(); }
     }
     for (const [n, previous] of old) {
@@ -234,25 +246,30 @@ export function prepare(root, { fetch = fetchSource, dryRun = false } = {}) {
       check(!stillWanted(previous.metadata, config), n, 'REMOVED: disappeared upstream; exclude or disable explicitly');
       reports.push({ source: previous.metadata.source.id, repository: previous.metadata.source.repository, name: n, status: 'REMOVED', reason: 'explicit config change', accepted: previous.metadata.source.commit, checked: null });
     }
+    const removed: string[] = [];
+    const staged: PackageFile[] = [];
     for (const [n, previous] of old) {
-      for (const file of previous.files) git(candidate.root, ['update-index', '--force-remove', '--', `plugins/${n}/${file.path}`]);
-      git(candidate.root, ['update-index', '--force-remove', '--', `metadata/${n}.json`]);
+      if (next.get(n)?.metadata === previous.metadata) continue;
+      for (const file of previous.files) removed.push(`plugins/${n}/${file.path}`);
+      removed.push(`metadata/${n}.json`);
       // The path is a validated name under our fresh temporary candidate, never the caller's tree.
       rmSync(checkedPath(candidate.root, `plugins/${n}`), { recursive: true });
       rmSync(checkedPath(candidate.root, `metadata/${n}.json`));
     }
     for (const [n, pkg] of next) {
+      if (pkg.metadata === old.get(n)?.metadata) continue;
       check(!existsSync(checkedPath(candidate.root, `plugins/${n}`)) && !existsSync(checkedPath(candidate.root, `metadata/${n}.json`)), n, 'unknown occupied destination');
       for (const file of pkg.files) {
         const path = `plugins/${n}/${file.path}`;
         write(candidate.root, path, file.data, file.mode);
-        indexFile(candidate.root, path, file.data, file.mode);
+        staged.push({ ...file, path });
       }
       write(candidate.root, `metadata/${n}.json`, pkg.raw);
-      indexFile(candidate.root, `metadata/${n}.json`, pkg.raw);
+      staged.push({ path: `metadata/${n}.json`, data: pkg.raw, mode: '100644' });
     }
     const outputs = catalogs(config, next);
-    catalogPaths.forEach((path, i) => { write(candidate.root, path, outputs[i]); indexFile(candidate.root, path, Buffer.from(outputs[i])); });
+    catalogPaths.forEach((path, i) => { write(candidate.root, path, outputs[i]); staged.push({ path, data: Buffer.from(outputs[i]), mode: '100644' }); });
+    indexFiles(candidate.root, removed, staged);
     validate(candidate.root, config);
     const changed = git(candidate.root, ['diff', '--cached', '--name-only', '-z', base]).toString().split('\0').filter(Boolean);
     for (const path of changed) check(catalogPaths.includes(path) || [...old.keys(), ...next.keys()].some(n => path.startsWith(`plugins/${n}/`) || path === `metadata/${n}.json`), path, 'change outside managed paths');

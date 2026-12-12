@@ -2,7 +2,7 @@ import { appendFileSync } from 'node:fs';
 import { check, repository, branch } from '../src/config.ts';
 import { git } from '../src/git.ts';
 import { prepare } from '../src/mirror.ts';
-import { botBranch, publishCandidate } from '../src/automation.ts';
+import { type ApiRequest, botBranch, publishCandidate } from '../src/automation.ts';
 
 let result;
 try {
@@ -11,7 +11,7 @@ try {
   const defaultBranch = branch(process.env.DEFAULT_BRANCH, 'DEFAULT_BRANCH');
   const token = process.env.GH_TOKEN;
   check(Boolean(token), 'GH_TOKEN', 'token is required');
-  async function api(path, { method = 'GET', body, missing = false } = {}) {
+  async function api(path: string, { method = 'GET', body, missing = false }: ApiRequest = {}) {
     const response = await fetch(`https://api.github.com/repos/${repo}${path}`, {
       // Synchronous Git work between calls outlives the server's keep-alive; a reused socket fails with "other side closed".
       method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', Connection: 'close' },
@@ -23,7 +23,7 @@ try {
   }
   const initialBot = (await api(`/git/ref/heads/${encodeURIComponent(botBranch)}`, { missing: true }))?.object.sha ?? null;
   result = prepare(process.cwd());
-  const runGit = (root, args) => git(root, args, { gitEnv: {
+  const runGit = (root: string, args: string[]) => git(root, args, { gitEnv: {
     GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
     GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`,
   } });
@@ -31,7 +31,7 @@ try {
   console.log(JSON.stringify(outcome));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${outcome.status}${outcome.pr ? `: ${outcome.pr}` : ': no plugin changes'}\n`);
 } catch (error) {
-  console.error(`BROKEN: ${error.message}`);
+  console.error(`BROKEN: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
 } finally {
   result?.cleanup();

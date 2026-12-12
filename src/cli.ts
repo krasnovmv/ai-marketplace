@@ -21,6 +21,6 @@ try {
     if (result.root) console.log(`VALIDATED candidate: ${result.root}`);
   }
 } catch (error) {
-  console.error(`BROKEN: ${error.message}`);
+  console.error(`BROKEN: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
 }

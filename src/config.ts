@@ -1,16 +1,28 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export function check(ok, field, message) {
+export type CopyRule = { from: string; to: string; required?: string[] };
+export type Source = {
+  id: string; type: 'marketplace' | 'repository'; repository: string; branch: string;
+  enabled: boolean; selection: 'all' | 'selected'; exclude: string[];
+  plugins: { name: string; enabled: boolean; path?: string; claudeVersionFromCodex?: boolean; copy: CopyRule[] }[];
+};
+export type Limits = { maxFileSizeMb: number; maxPluginSizeMb: number };
+export type Config = {
+  marketplace: { name: string; owner: { name: string }; description?: string };
+  sources: Source[]; limits: Limits; omit: Record<string, string[]>;
+};
+
+export function check(ok: unknown, field: string, message: string): asserts ok {
   if (!ok) throw new Error(`${field}: ${message}`);
 }
 
-export function object(value, keys, field) {
+export function object(value: unknown, keys: string[], field: string): asserts value is Record<string, any> {
   check(value !== null && typeof value === 'object' && !Array.isArray(value), field, 'expected object');
   check(Object.keys(value).every(key => keys.includes(key)), field, 'unknown field');
 }
 
-export function safePath(value, field = 'path', root = false) {
+export function safePath(value: unknown, field = 'path', root = false) {
   check(typeof value === 'string' && value.length > 0, field, 'expected relative path');
   if (root && (value === '.' || value === './')) return '.';
   const path = value.startsWith('./') ? value.slice(2) : value;
@@ -23,24 +35,24 @@ export function safePath(value, field = 'path', root = false) {
   return path;
 }
 
-export function name(value, field) {
+export function name(value: unknown, field: string) {
   check(typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value), field, 'expected lower-case hyphenated name');
   safePath(value, field);
   return value;
 }
 
-function enabled(value, field) {
+function enabled(value: unknown, field: string) {
   check(value === undefined || typeof value === 'boolean', field, 'expected boolean');
   return value ?? true;
 }
 
-export function repository(value, field) {
+export function repository(value: unknown, field: string) {
   check(typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(value)
     && !value.endsWith('.git') && !value.endsWith('.'), field, 'expected GitHub owner/repo without credentials');
   return value;
 }
 
-export function branch(value, field) {
+export function branch(value: unknown, field: string) {
   check(typeof value === 'string' && value.length > 0 && value !== '@'
     && !/[\s\x00-\x20\x7f~^:?*\[\\]/u.test(value)
     && !value.includes('..') && !value.includes('@{') && !value.startsWith('-')
@@ -49,9 +61,11 @@ export function branch(value, field) {
   return value;
 }
 
-export function validateConfig(input) {
+export function validateConfig(input: unknown): Config {
   object(input, ['marketplace', 'sources', 'limits', 'omit'], 'config');
-  object(input.marketplace, ['name', 'owner'], 'marketplace');
+  object(input.marketplace, ['name', 'owner', 'description'], 'marketplace');
+  const description = input.marketplace.description;
+  if (description !== undefined) check(typeof description === 'string' && description.trim(), 'marketplace.description', 'expected nonempty description');
   name(input.marketplace.name, 'marketplace.name');
   object(input.marketplace.owner, ['name'], 'marketplace.owner');
   check(typeof input.marketplace.owner.name === 'string' && input.marketplace.owner.name.trim().length > 0
@@ -60,9 +74,10 @@ export function validateConfig(input) {
   const ids = new Set();
   const identities = new Set();
   const names = new Map();
-  const sources = input.sources.map((source, index) => {
+  const sources = input.sources.map((source, index): Source => {
     const field = `sources[${index}]`;
     object(source, ['id', 'type', 'repository', 'branch', 'enabled', 'selection', 'exclude', 'plugins'], field);
+    const { id, type, repository: repo, branch: ref, selection } = source;
     name(source.id, `${field}.id`);
     check(!ids.has(source.id), `${field}.id`, 'duplicate source');
     ids.add(source.id);
@@ -74,20 +89,22 @@ export function validateConfig(input) {
     identities.add(identity);
     const active = enabled(source.enabled, `${field}.enabled`);
     check(['all', 'selected'].includes(source.selection), `${field}.selection`, 'expected all or selected');
+    const common = { id, type, repository: repo, branch: ref, selection, enabled: active };
     if (source.selection === 'all') {
       check(source.type === 'marketplace' && !Object.hasOwn(source, 'plugins'), field, 'all requires marketplace and forbids plugins');
       const exclude = source.exclude ?? [];
       check(Array.isArray(exclude), `${field}.exclude`, 'expected array');
       exclude.forEach((value, i) => name(value, `${field}.exclude[${i}]`));
       check(new Set(exclude).size === exclude.length, `${field}.exclude`, 'duplicate name');
-      return { ...source, enabled: active, exclude };
+      return { ...common, plugins: [], exclude };
     }
     check(!Object.hasOwn(source, 'exclude') && Array.isArray(source.plugins), field, 'selected requires plugins and forbids exclude');
     const local = new Set();
     const plugins = source.plugins.map((plugin, i) => {
       const loc = `${field}.plugins[${i}]`;
-      object(plugin, source.type === 'repository' ? ['name', 'enabled', 'path', 'copy'] : ['name', 'enabled', 'copy'], loc);
-      const { copy = [] } = plugin;
+      object(plugin, source.type === 'repository' ? ['name', 'enabled', 'path', 'copy', 'claudeVersionFromCodex'] : ['name', 'enabled', 'copy'], loc);
+      const { copy = [], claudeVersionFromCodex } = plugin;
+      check(claudeVersionFromCodex === undefined || typeof claudeVersionFromCodex === 'boolean', loc, 'expected boolean for claudeVersionFromCodex');
       check(Array.isArray(copy), loc, 'expected copy array');
       const rules = copy.map((rule, j) => {
         const key = `${loc}.copy[${j}]`;
@@ -105,10 +122,10 @@ export function validateConfig(input) {
         check(!names.has(plugin.name), loc, `name collision with ${names.get(plugin.name)}`);
         names.set(plugin.name, source.id);
       }
-      return { ...plugin, enabled: pluginEnabled, copy: rules,
+      return { name: plugin.name, enabled: pluginEnabled, copy: rules, claudeVersionFromCodex,
         ...(source.type === 'repository' ? { path: safePath(plugin.path, `${loc}.path`, true) } : {}) };
     });
-    return { ...source, enabled: active, plugins };
+    return { ...common, exclude: [], plugins };
   });
   const limits = { maxFileSizeMb: 5, maxPluginSizeMb: 20, ...input.limits };
   if (input.limits !== undefined) object(input.limits, ['maxFileSizeMb', 'maxPluginSizeMb'], 'limits');
@@ -127,14 +144,16 @@ export function validateConfig(input) {
     }
     check(new Set(paths).size === paths.length, `omit.${plugin}`, 'duplicate path');
   }
-  return { marketplace: input.marketplace, sources, limits, omit };
+  return { marketplace: { name: input.marketplace.name, owner: { name: input.marketplace.owner.name }, description }, sources, limits, omit };
 }
 
-export function parseJson(bytes, label) {
+export const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+
+export function parseJson(bytes: Buffer, label: string) {
   try { return JSON.parse(bytes.toString('utf8')); }
   catch { throw new Error(`${label}: invalid JSON`); }
 }
 
-export function readConfig(root) {
+export function readConfig(root: string) {
   return validateConfig(parseJson(readFileSync(join(root, 'config/upstreams.json')), 'config/upstreams.json'));
 }

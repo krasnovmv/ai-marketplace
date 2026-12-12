@@ -1,20 +1,55 @@
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, lstatSync, readFileSync, readlinkSync, rmSync, writeFileSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { validateConfig } from '../src/config.ts';
+import { json, validateConfig } from '../src/config.ts';
 import { fetchSource, git, indexFile, readTree, temporary } from '../src/git.ts';
 import { contentHash, metadataFor, omitted, readPackage, resolveLinks, validatePackage } from '../src/packages.ts';
-import { catalogs, generate, json, prepare, validate, write } from '../src/mirror.ts';
+import { catalogs, generate, prepare, validate, write } from '../src/mirror.ts';
 
-const config = () => ({ marketplace: { name: 'test-market', owner: { name: 'Tester' } }, sources: [
+const config = (): { marketplace: { name: string; owner: { name: string } }; sources: Record<string, unknown>[]; omit?: Record<string, string[]> } => ({ marketplace: { name: 'test-market', owner: { name: 'Tester' } }, sources: [
   { id: 'upstream', type: 'marketplace', repository: 'test/source', branch: 'main', selection: 'all' },
 ] });
 const limits = { maxFileSizeMb: 5, maxPluginSizeMb: 20 };
-const file = (path, data, mode = '100644') => ({ path, data: Buffer.from(data), mode });
+const file = (path: string, data: string | Buffer, mode = '100644') => ({ path, data: Buffer.from(data), mode });
 const pkg = () => [file('.claude-plugin/plugin.json', json({ name: 'alpha', version: '1.0.0' })), file('skills/example/SKILL.md', '# Example\n')];
+
+test('empty selections are settled and copy requirements are checked locally', t => {
+  const input = config();
+  const source = input.sources[0];
+  Object.assign(source, { selection: 'selected', plugins: [] });
+  const root = mirror(t, input);
+  assert.equal(validate(root).pending, false);
+  source.plugins = [{ name: 'alpha', enabled: false }];
+  assert.equal(validate(root, validateConfig(input)).pending, false);
+  const remote = upstream(t);
+  save(remote, 'common/main.js', '// shared');
+  commit(remote);
+  const rule = { from: 'common', to: 'lib', required: ['main.js'] };
+  source.plugins = [{ name: 'alpha', copy: [rule] }];
+  write(root, 'config/upstreams.json', json(input));
+  const result = sync(t, root, remote);
+  assert.equal(validate(result.root).pending, false);
+  rule.required.push('missing.js');
+  assert.equal(validate(result.root, validateConfig(input)).pending, true);
+});
+
+test('Claude inherits a missing version only from the same package', t => {
+  const root = repo(t);
+  const path = '.claude-plugin/plugin.json';
+  save(root, path, json({ name: 'alpha' }));
+  save(root, '.codex-plugin/plugin.json', json({ name: 'alpha', version: '2.0.0' }));
+  function version(claudeVersionFromCodex = true) {
+    const files = readPackage({ root, entries: readTree(root, commit(root)) }, { name: 'alpha', path: '.', claudeVersionFromCodex }, limits);
+    return JSON.parse(files.find(f => f.path === path)!.data.toString()).version;
+  }
+  assert.equal(version(false), undefined);
+  assert.equal(version(), '2.0.0');
+  save(root, path, json({ name: 'alpha', version: '1.0.0' }));
+  assert.equal(version(), '1.0.0');
+});
 
 test('omit masks match paths by segment and preserve exceptions', () => {
   assert(omitted('docs/a.png', ['docs/*.png']));
@@ -25,20 +60,20 @@ test('omit masks match paths by segment and preserve exceptions', () => {
   assert(!omitted('docsXpng', ['docs.png']));
 });
 
-function repo(t) {
+function repo(t: TestContext) {
   const temp = temporary('marketplace-test-');
   t.after(temp.cleanup);
   git(temp.root, ['init', '--initial-branch=main', '--template=']);
   return temp.root;
 }
 
-function save(root, path, text, mode = '100644') {
+function save(root: string, path: string, text: string | Buffer, mode = '100644') {
   const bytes = Buffer.from(text);
   write(root, path, bytes, mode);
   indexFile(root, path, bytes, mode);
 }
 
-function commit(root) {
+function commit(root: string) {
   git(root, ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', 'test']);
   return git(root, ['rev-parse', 'HEAD']).toString().trim();
 }
@@ -52,7 +87,7 @@ test('copy bundles files and directories and only replaces matching links', t =>
   save(root, 'LICENSE', 'MIT');
   const snapshot = { root, entries: readTree(root, commit(root)) };
   assert.throws(() => readPackage(snapshot, plugin, limits), /symlink escapes package/);
-  const bundle = (...copy) => readPackage(snapshot, { ...plugin, copy }, limits);
+  const bundle = (...copy: import('../src/config.ts').CopyRule[]) => readPackage(snapshot, { ...plugin, copy }, limits);
   const shared = { from: 'common', to: 'lib/shared', required: ['src/main.js'] };
   const files = bundle(shared, { from: 'LICENSE', to: 'docs/LICENSE' });
   assert(files.some(f => f.path === 'lib/shared/src/main.js' && f.data.toString() === '// shared'));
@@ -60,10 +95,11 @@ test('copy bundles files and directories and only replaces matching links', t =>
   assert.throws(() => bundle({ from: 'LICENSE', to: shared.to }), /link does not match/);
   assert.throws(() => bundle({ ...shared, required: ['missing'] }), /missing required file/);
   assert.throws(() => bundle({ ...shared, from: 'absent' }), /missing copy source/);
+  assert.throws(() => readPackage(snapshot, { ...plugin, copy: [shared] }, limits, ['lib/shared/src/main.js']), /omit removes/);
   assert.throws(() => bundle(shared, shared), /duplicate path/);
 });
 
-function upstream(t) {
+function upstream(t: TestContext) {
   const root = repo(t);
   for (const n of ['alpha', 'beta']) {
     save(root, `${n}/.claude-plugin/plugin.json`, json({ name: n, version: '1.0.0' }));
@@ -78,7 +114,7 @@ function upstream(t) {
   return root;
 }
 
-function mirror(t, input = config()) {
+function mirror(t: TestContext, input: unknown = config()) {
   const root = repo(t);
   save(root, 'config/upstreams.json', json(input));
   generate(root);
@@ -88,10 +124,11 @@ function mirror(t, input = config()) {
   return root;
 }
 
-function sync(t, root, source, options = {}) {
-  const result = prepare(root, { fetch: s => fetchSource(s, source), ...options });
-  if (result.root) t.after(result.cleanup);
-  return result;
+function sync(t: TestContext, root: string, source: string) {
+  const result = prepare(root, { fetch: s => fetchSource(s, source) });
+  assert(result.root);
+  t.after(result.cleanup);
+  return { ...result, root: result.root };
 }
 
 test('full pipeline: immutable snapshot, isolated candidate, no-op, unchanged version, selection and explicit removal', t => {
@@ -108,7 +145,7 @@ test('full pipeline: immutable snapshot, isolated candidate, no-op, unchanged ve
   assert(!existsSync(join(first.root, 'staged.txt')));
   assert(!existsSync(join(first.root, 'plugins/alpha/cache.tmp')));
   assert(!existsSync(join(first.root, 'plugins/alpha/EXECUTED')));
-  assert.equal(readTree(first.root, git(first.root, ['write-tree']).toString().trim()).find(e => e.path === 'plugins/alpha/dist/start.sh').mode, '100755');
+  assert.equal(readTree(first.root, git(first.root, ['write-tree']).toString().trim()).find(e => e.path === 'plugins/alpha/dist/start.sh')?.mode, '100755');
   assert.deepEqual(readFileSync(join(root, '.git/index')), indexBefore);
   assert.deepEqual(git(root, ['status', '--porcelain=v1', '-z']), before);
   commit(first.root);
@@ -124,16 +161,16 @@ test('full pipeline: immutable snapshot, isolated candidate, no-op, unchanged ve
   save(source, 'alpha/skills/sample/SKILL.md', '# Changed without version bump\n');
   commit(source);
   const update = sync(t, first.root, source);
-  assert.equal(update.reports.find(r => r.name === 'alpha').status, 'UPDATED');
-  assert.equal(update.reports.find(r => r.name === 'beta').status, 'UNCHANGED');
+  assert.equal(update.reports.find(r => r.name === 'alpha')?.status, 'UPDATED');
+  assert.equal(update.reports.find(r => r.name === 'beta')?.status, 'UNCHANGED');
   assert.deepEqual(readFileSync(join(update.root, 'metadata/beta.json')), betaMeta);
-  assert.equal(JSON.parse(readFileSync(join(update.root, 'plugins/alpha/.claude-plugin/plugin.json'))).version, '1.0.0');
+  assert.equal(JSON.parse(readFileSync(join(update.root, 'plugins/alpha/.claude-plugin/plugin.json'), 'utf8')).version, '1.0.0');
   commit(update.root);
   save(source, 'gamma/SKILL.md', '# New plugin\n');
   save(source, '.claude-plugin/marketplace.json', json({ plugins: ['alpha', 'beta', 'gamma'].map(n => ({ name: n, source: `./${n}` })) }));
   commit(source);
   const added = sync(t, update.root, source);
-  assert.equal(added.reports.find(r => r.name === 'gamma').status, 'ADDED');
+  assert.equal(added.reports.find(r => r.name === 'gamma')?.status, 'ADDED');
   const selected = config();
   Object.assign(selected.sources[0], { selection: 'selected', plugins: [{ name: 'alpha' }] });
   write(update.root, 'config/upstreams.json', json(selected));
@@ -142,7 +179,7 @@ test('full pipeline: immutable snapshot, isolated candidate, no-op, unchanged ve
   commit(source);
   const selection = sync(t, update.root, source);
   assert(!selection.reports.some(r => r.name === 'gamma'));
-  assert.equal(selection.reports.find(r => r.name === 'beta').status, 'REMOVED');
+  assert.equal(selection.reports.find(r => r.name === 'beta')?.status, 'REMOVED');
   assert(existsSync(join(selection.root, 'plugins/alpha/skills/new/SKILL.md')));
   write(update.root, 'config/upstreams.json', json(config()));
   save(source, '.claude-plugin/marketplace.json', json({ plugins: [{ name: 'alpha', source: './alpha' }] }));
@@ -150,8 +187,8 @@ test('full pipeline: immutable snapshot, isolated candidate, no-op, unchanged ve
   assert.throws(() => sync(t, update.root, source), /REMOVED.*disappeared/);
   const excluded = config(); excluded.sources[0].exclude = ['beta'];
   write(update.root, 'config/upstreams.json', json(excluded));
-  assert.equal(sync(t, update.root, source).reports.find(r => r.name === 'beta').status, 'REMOVED');
-  const preview = sync(t, update.root, source, { dryRun: true });
+  assert.equal(sync(t, update.root, source).reports.find(r => r.name === 'beta')?.status, 'REMOVED');
+  const preview = prepare(update.root, { fetch: s => fetchSource(s, source), dryRun: true });
   assert.equal(preview.root, null);
   assert.deepEqual(readFileSync(join(update.root, 'metadata/beta.json')), betaMeta);
 });
@@ -288,8 +325,8 @@ test('sync preserves marketplace skills and supplies a Codex manifest for a mani
 
   const root = mirror(t);
   const result = sync(t, root, source);
-  const accepted = validate(result.root).accepted.get('alpha');
-  assert.deepEqual(accepted.marketplace.skills, skills);
+  const accepted = validate(result.root).accepted.get('alpha')!;
+  assert.deepEqual(accepted.marketplace?.skills, skills);
   assert.equal(accepted.info.skills, './skills/');
   assert(accepted.files.some(file => file.path === 'skills/router/SKILL.md'));
   const catalog = JSON.parse(readFileSync(join(result.root, '.claude-plugin/marketplace.json'), 'utf8'));
@@ -347,8 +384,8 @@ test('internal symlinks survive sync, validation, a second sync and target updat
     assert.equal(readFileSync(linkPath, 'utf8'), '# Instructions');
   }
   const staged = readTree(first.root, git(first.root, ['write-tree']).toString().trim());
-  assert.equal(staged.find(e => e.path === 'plugins/alpha/AGENTS.md').mode, '120000');
-  assert.equal(validate(first.root).accepted.get('alpha').files.find(f => f.path === 'AGENTS.md').data.toString(), 'CLAUDE.md');
+  assert.equal(staged.find(e => e.path === 'plugins/alpha/AGENTS.md')?.mode, '120000');
+  assert.equal(validate(first.root).accepted.get('alpha')!.files.find(f => f.path === 'AGENTS.md')?.data.toString(), 'CLAUDE.md');
   commit(first.root);
   if (process.platform === 'win32') {
     const samplePath = join(first.root, 'plugins/alpha/.claude/skills/sample');
@@ -356,17 +393,17 @@ test('internal symlinks survive sync, validation, a second sync and target updat
     // The committed Git blob remains the source of truth for a symlink.
     writeFileSync(samplePath, 'Windows checkout placeholder');
     indexFile(first.root, 'plugins/alpha/.claude/skills/sample', Buffer.from('Windows checkout placeholder'));
-    assert.equal(validate(first.root).accepted.get('alpha').files.find(f => f.path === '.claude/skills/sample').mode, '120000');
+    assert.equal(validate(first.root).accepted.get('alpha')!.files.find(f => f.path === '.claude/skills/sample')?.mode, '120000');
   }
   assert.deepEqual(sync(t, first.root, source).changed, []);
   save(source, 'alpha/CLAUDE.md', '# Changed instructions');
   commit(source);
-  assert.equal(sync(t, first.root, source).reports.find(r => r.name === 'alpha').status, 'UPDATED');
+  assert.equal(sync(t, first.root, source).reports.find(r => r.name === 'alpha')?.status, 'UPDATED');
   indexFile(source, 'alpha/AGENTS.md', Buffer.from('# Standalone instructions'));
   git(source, ['update-index', '--force-remove', '--', 'alpha/CLAUDE.md']);
   commit(source);
   const replaced = sync(t, first.root, source);
-  assert.equal(validate(replaced.root).accepted.get('alpha').files.find(f => f.path === 'AGENTS.md').mode, '100644');
+  assert.equal(validate(replaced.root).accepted.get('alpha')!.files.find(f => f.path === 'AGENTS.md')?.mode, '100644');
   const malicious = git(source, ['hash-object', '-w', '--stdin'], { input: Buffer.from('../beta/LICENSE') }).toString().trim();
   git(source, ['update-index', '--cacheinfo', `120000,${malicious},alpha/AGENTS.md`]);
   commit(source);
@@ -380,13 +417,13 @@ test('symlinks resolve files and allow internal directory targets', () => {
   const files = [...pkg(), file('CLAUDE.md', '# Instructions'), file('AGENTS.md', './CLAUDE.md', '120000'),
     file('nested/alias.md', '../AGENTS.md', '120000'), file('.claude/skills/example', '../../skills/example', '120000')];
   validatePackage(files, 'alpha', limits);
-  assert.equal(resolveLinks(files).get('nested/alias.md').path, 'CLAUDE.md');
+  assert.equal(resolveLinks(files).get('nested/alias.md')?.path, 'CLAUDE.md');
   const hash = contentHash(files);
   assert.notEqual(hash, contentHash(files.map(f => f.path === 'AGENTS.md' ? file(f.path, 'CLAUDE.md', '120000') : f)));
   for (const target of ['../CLAUDE.md', '../../outside', '/etc/passwd', 'C:/secret', '\\\\host\\share',
     'missing', '.', 'AGENTS.md', 'nested/alias.md', 'missing/../CLAUDE.md',
     'CLAUDE.md/../CLAUDE.md', 'skills/../../CLAUDE.md', '.git/config', 'NUL', 'CLAUDE.md\0']) {
-    assert.throws(() => validatePackage(files.map(f => f.path === 'AGENTS.md' ? file(f.path, target, '120000') : f), 'alpha', limits), undefined, target);
+    assert.throws(() => validatePackage(files.map(f => f.path === 'AGENTS.md' ? file(f.path, target, '120000') : f), 'alpha', limits), Error, target);
   }
   assert.throws(() => resolveLinks([file('a', 'b', '120000'), file('b', 'c', '120000'), file('c', 'a', '120000')]), /cycle/);
   assert.throws(() => resolveLinks([file('a', Buffer.from([0xff]), '120000')]), /UTF-8/);
@@ -401,7 +438,7 @@ test('catalog order is stable and metadata is read from the accepted packages', 
   ]);
   const first = catalogs(validateConfig(config()), accepted);
   assert.deepEqual(first, catalogs(validateConfig(config()), new Map([...accepted].reverse())));
-  assert.deepEqual(JSON.parse(first[0]).plugins.map(p => p.source), ['./plugins/alpha', './plugins/beta']);
+  assert.deepEqual(JSON.parse(first[0]).plugins.map((p: { source: string }) => p.source), ['./plugins/alpha', './plugins/beta']);
   assert.equal(JSON.parse(first[1]).plugins[0].source.path, './plugins/alpha');
   assert.equal(JSON.parse(first[0]).plugins[0].description, 'Alpha');
 });

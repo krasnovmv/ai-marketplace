@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { readConfig, safePath, validateConfig } from '../src/config.ts';
 
-const base = () => ({ marketplace: { name: 'test', owner: { name: 'Test' } }, sources: [
+const base = (): { marketplace: { name: string; owner: { name: string } }; sources: Record<string, any>[] } => ({ marketplace: { name: 'test', owner: { name: 'Test' } }, sources: [
   { id: 'one', type: 'marketplace', repository: 'owner/repo', branch: 'main', selection: 'all' },
 ] });
 
@@ -40,7 +40,7 @@ test('copy rules accept only portable relative paths for selected plugins', () =
 });
 
 test('reject invalid configuration before any network is possible', () => {
-  const changes = [
+  const changes: ((c: ReturnType<typeof base> & Record<string, unknown>) => void)[] = [
     c => { c.extra = true; }, c => { c.sources[0].enabled = 'false'; },
     c => { c.sources.push({ ...c.sources[0] }); },
     c => { c.sources.push({ ...c.sources[0], id: 'two' }); },
