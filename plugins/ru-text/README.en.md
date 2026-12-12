@@ -4,6 +4,29 @@
 
 [Русский](README.md) · [Install](INSTALL.en.md) · [What changed](CHANGELOG.md) · [Sources](skills/ru-text/references/sources.md)
 
+## At a glance
+
+- **What it is.** A Russian proofreading skill for AI agents. It checks typography, bureaucratic register and machine-written text, and shows the rule behind every edit.
+- **Who it is for.** People who use an AI agent to write or edit Russian: authors, editors, UX writers, business correspondence.
+- **Works in.** Claude Code, Codex and ChatGPT, Cursor, GitHub Copilot, Gemini CLI and others (full list under Install).
+- **Open source.** MIT licence. The skill makes no network calls and collects no data.
+- **Releases.** 35 releases since March 2026, as of 2 December 2026.
+- **Adoption.** 314 GitHub stars as of 2 December 2026.
+- **Listed in** [VoltAgent/awesome-agent-skills](https://github.com/VoltAgent/awesome-agent-skills), a curated list of agent skills with more than 37,000 stars.
+
+<details>
+<summary>สรุปภาษาไทย · Summary in Thai</summary>
+
+- ru-text คือทักษะ (skill) ตรวจแก้ภาษารัสเซียสำหรับเอเจนต์ปัญญาประดิษฐ์ (AI Agent)
+- ตรวจสอบการจัดวางตัวอักษร สำนวนภาษาราชการ และข้อความที่เขียนโดยเครื่อง และแสดงกฎเบื้องหลังการแก้ไขทุกจุด
+- สำหรับผู้ที่เขียนหรือตรวจแก้ภาษารัสเซียด้วยเอเจนต์ AI
+- ใช้งานได้ใน Claude Code, Codex และ ChatGPT, Cursor, GitHub Copilot, Gemini CLI และอื่นๆ
+- ซอฟต์แวร์โอเพนซอร์ส สัญญาอนุญาตแบบ MIT ตัวทักษะไม่เรียกใช้งานเครือข่ายและไม่เก็บข้อมูลใดๆ
+- ออกแล้ว 35 รีลีสตั้งแต่เดือนมีนาคม 2569 และมี 314 ดาว (stars) บน GitHub ณ วันที่ 2 ธันวาคม 2569
+- อยู่ใน VoltAgent/awesome-agent-skills ซึ่งเป็นรายชื่อทักษะเอเจนต์ที่คัดสรรโดยผู้อื่น
+
+</details>
+
 Your AI agent is already putting your thoughts into Russian, and it shows: straight quotes where the language wants guillemets, a hyphen where it wants an em dash, "в целях повышения эффективности" ("with a view to increasing the efficiency of"), "Отличный вопрос!" ("Great question!"). The thought is yours; the voice is a machine's.
 
 ru-text is a Russian proofreading skill for AI agents. It works inside the agent and cleans this up as it goes: typography, bureaucratic register, and seventeen tells of machine-written text (neuroslop). For every edit it gives you the fragment and the rule behind it.
@@ -76,7 +99,7 @@ Before it raises a finding, the skill reads the carve-outs. Inside a quotation, 
 
 There are seventeen such tells in all. Two of them are charged against the document as a whole, because no local edit repairs them: a text that stayed a transcript of a chat with a neural network, and a text written for a search query.
 
-The skill takes bureaucratic register apart the same way: "в целях повышения эффективности взаимодействия" ("with a view to increasing the efficiency of interdepartmental interaction") becomes "чтобы отделы работали быстрее" ("so the departments work faster"); "осуществляется контроль" ("control is carried out") becomes "следит Петрова" ("Petrova is watching it"). Verbal nouns turn back into verbs, faceless oversight acquires a surname. The skill does not invent facts — it will ask you for the surname.
+The skill takes bureaucratic register apart the same way: "ответственными лицами осуществляется контроль за надлежащим исполнением поручений" ("monitoring of the proper execution of instructions is carried out by the responsible persons") becomes "ответственные лица контролируют исполнение поручений" ("the responsible persons monitor the execution of instructions"). In the corpus "осуществлять контроль" is simply "контролировать" ("to monitor"), "надлежащий" ("proper") is in the stop-word catalogue and is dropped here without loss of meaning, and the passive gives way to the active voice, because the agent is already named in the sentence. The edit adds no new facts.
 
 Beyond prose it knows interfaces and correspondence: a button names the action, "Отмена" ("Cancel") rather than "Нет" ("No"); an error says what happened and what to do next; a subject line leads with the business at hand; "довожу до сведения" ("I hereby bring to your attention") unfolds into "сообщаю" ("I am letting you know").
 
@@ -168,7 +191,5 @@ The authors and publishers of the sources listed have not endorsed or reviewed t
 Arseniy Kamyshev — [nafigator@gmail.com](mailto:nafigator@gmail.com) · [Telegram](https://t.me/nafigator) · [GitHub](https://github.com/talkstream)
 
 Next I want a Telegram bot and a browser extension. Ideas and remarks go to [issues](https://github.com/talkstream/ru-text/issues) or [discussions](https://github.com/talkstream/ru-text/discussions). Found a wrong rule? Write to me: the corpus grows on findings like that too. In the CHANGELOG I credit the person who found it.
-
-If ru-text saved you time on proofreading — [GitHub Sponsors](https://github.com/sponsors/talkstream).
 
 [MIT](LICENSE) · [Privacy policy](PRIVACY_POLICY.md) · the skill makes no network calls and collects no data. This page was proofread by the current version of ru-text.
