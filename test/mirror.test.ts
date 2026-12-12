@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validateConfig } from '../src/config.ts';
 import { fetchSource, git, indexFile, readTree, temporary } from '../src/git.ts';
-import { contentHash, metadataFor, omitted, resolveLinks, validatePackage } from '../src/packages.ts';
+import { contentHash, metadataFor, omitted, readPackage, resolveLinks, validatePackage } from '../src/packages.ts';
 import { catalogs, generate, json, prepare, validate, write } from '../src/mirror.ts';
 
 const config = () => ({ marketplace: { name: 'test-market', owner: { name: 'Tester' } }, sources: [
@@ -42,6 +42,26 @@ function commit(root) {
   git(root, ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', 'test']);
   return git(root, ['rev-parse', 'HEAD']).toString().trim();
 }
+
+test('copy bundles files and directories and only replaces matching links', t => {
+  const root = repo(t);
+  const plugin = { name: 'alpha', path: 'plugin' };
+  save(root, 'plugin/.claude-plugin/plugin.json', json({ name: plugin.name }));
+  indexFile(root, 'plugin/lib/shared', Buffer.from('../../common'), '120000');
+  save(root, 'common/src/main.js', '// shared');
+  save(root, 'LICENSE', 'MIT');
+  const snapshot = { root, entries: readTree(root, commit(root)) };
+  assert.throws(() => readPackage(snapshot, plugin, limits), /symlink escapes package/);
+  const bundle = (...copy) => readPackage(snapshot, { ...plugin, copy }, limits);
+  const shared = { from: 'common', to: 'lib/shared', required: ['src/main.js'] };
+  const files = bundle(shared, { from: 'LICENSE', to: 'docs/LICENSE' });
+  assert(files.some(f => f.path === 'lib/shared/src/main.js' && f.data.toString() === '// shared'));
+  assert(files.some(f => f.path === 'docs/LICENSE' && f.data.toString() === 'MIT'));
+  assert.throws(() => bundle({ from: 'LICENSE', to: shared.to }), /link does not match/);
+  assert.throws(() => bundle({ ...shared, required: ['missing'] }), /missing required file/);
+  assert.throws(() => bundle({ ...shared, from: 'absent' }), /missing copy source/);
+  assert.throws(() => bundle(shared, shared), /duplicate path/);
+});
 
 function upstream(t) {
   const root = repo(t);
@@ -342,6 +362,11 @@ test('internal symlinks survive sync, validation, a second sync and target updat
   save(source, 'alpha/CLAUDE.md', '# Changed instructions');
   commit(source);
   assert.equal(sync(t, first.root, source).reports.find(r => r.name === 'alpha').status, 'UPDATED');
+  indexFile(source, 'alpha/AGENTS.md', Buffer.from('# Standalone instructions'));
+  git(source, ['update-index', '--force-remove', '--', 'alpha/CLAUDE.md']);
+  commit(source);
+  const replaced = sync(t, first.root, source);
+  assert.equal(validate(replaced.root).accepted.get('alpha').files.find(f => f.path === 'AGENTS.md').mode, '100644');
   const malicious = git(source, ['hash-object', '-w', '--stdin'], { input: Buffer.from('../beta/LICENSE') }).toString().trim();
   git(source, ['update-index', '--cacheinfo', `120000,${malicious},alpha/AGENTS.md`]);
   commit(source);

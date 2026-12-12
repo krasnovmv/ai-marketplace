@@ -13,6 +13,7 @@ test('initial sources, defaults, all exclusions and empty selected', () => {
     'DietrichGebert/ponytail', 'mattpocock/skills', 'obra/superpowers', 'anthropics/claude-plugins-official',
     'anthropics/knowledge-work-plugins', 'talkstream/ru-text',
     'fcakyon/claude-codex-settings', 'rehan-remade/universal-modder', 'gamedev-skills/awesome-gamedev-agent-skills',
+    'microsoft/TokenEconomizer',
   ]);
   assert(initial.sources.every(s => s.branch === 'main'));
   assert.equal(initial.limits.maxPluginSizeMb, 50);
@@ -25,6 +26,17 @@ test('initial sources, defaults, all exclusions and empty selected', () => {
   assert.deepEqual(validateConfig(config).sources[0].plugins, []);
   Object.assign(config.sources[0], { type: 'repository', plugins: [{ name: 'some-plugin', path: './', enabled: false }] });
   assert.equal(validateConfig(config).sources[0].plugins[0].path, '.');
+});
+
+test('copy rules accept only portable relative paths for selected plugins', () => {
+  const config = base();
+  const rule = { from: './shared', to: 'lib', required: ['main'] };
+  Object.assign(config.sources[0], { selection: 'selected', plugins: [{ name: 'alpha', copy: [rule] }] });
+  assert.equal(validateConfig(config).sources[0].plugins[0].copy[0].from, 'shared');
+  for (const invalid of [{ from: '../src' }, { to: '/out' }, { required: ['../file'] }, { run: 'script' }]) {
+    config.sources[0].plugins[0].copy = [{ ...rule, ...invalid }];
+    assert.throws(() => validateConfig(config));
+  }
 });
 
 test('reject invalid configuration before any network is possible', () => {

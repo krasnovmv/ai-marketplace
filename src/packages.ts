@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { posix } from 'node:path';
 import { check, name, safePath, parseJson } from './config.ts';
 import { readBlob } from './git.ts';
 
@@ -15,9 +16,9 @@ export function selectPlugins(source, snapshot, limits) {
     check(!entries.has(plugin.name), source.id, `ambiguous plugin ${plugin.name}`);
     entries.set(plugin.name, plugin);
   }
-  const wanted = source.selection === 'all' ? [...entries.keys()].filter(n => !source.exclude.includes(n))
-    : source.plugins.filter(p => p.enabled).map(p => p.name);
-  return wanted.map(n => {
+  const wanted = source.selection === 'all' ? [...entries.keys()].filter(n => !source.exclude.includes(n)).map(name => ({ name }))
+    : source.plugins.filter(p => p.enabled);
+  return wanted.map(({ name: n, copy }) => {
     check(entries.has(n), source.id, `REMOVED: ${n} disappeared upstream; change config explicitly`);
     const entry = entries.get(n);
     const path = safePath(entry.source, `${source.id}/${n}.source`, true);
@@ -37,7 +38,7 @@ export function selectPlugins(source, snapshot, limits) {
       check(entry.lspServers && typeof entry.lspServers === 'object' && !Array.isArray(entry.lspServers), `${source.id}/${n}.lspServers`, 'expected object');
       marketplace.lspServers = entry.lspServers;
     }
-    return { name: n, path, marketplace };
+    return { name: n, path, marketplace, copy };
   });
 }
 
@@ -67,11 +68,27 @@ export function readPackage(snapshot, plugin, limits, omit = []) {
   const prefix = plugin.path === '.' ? '' : `${plugin.path}/`;
   const entries = snapshot.entries.filter(e => e.path.startsWith(prefix));
   let total = 0;
-  const files = entries.map(entry => {
+  function read(entry, path) {
     total += entry.size;
     check(Number.isFinite(total) && total <= limits.maxPluginSizeMb * 1048576, plugin.name, 'package size limit exceeded');
-    return { path: entry.path.slice(prefix.length), mode: entry.mode, data: readBlob(snapshot.root, entry, limits.maxFileSizeMb * 1048576, true) };
-  });
+    return { path, mode: entry.mode, data: readBlob(snapshot.root, entry, limits.maxFileSizeMb * 1048576, true) };
+  }
+  const files = entries.map(entry => read(entry, entry.path.slice(prefix.length)));
+  for (const { from, to, required = [] } of plugin.copy ?? []) {
+    const matches = snapshot.entries.filter(e => e.path === from || e.path.startsWith(`${from}/`));
+    check(matches.length, from, 'missing copy source');
+    for (const path of required) {
+      check(matches.some(e => e.path === `${from}/${path}` && ['100644', '100755'].includes(e.mode)),
+        from, `missing required file: ${path}`);
+    }
+    const link = files.findIndex(f => f.path === to && f.mode === '120000');
+    if (link >= 0) {
+      const target = posix.relative(posix.dirname(prefix + to), from);
+      check(files[link].data.equals(Buffer.from(target)), to, 'link does not match copy source');
+      files.splice(link, 1);
+    }
+    for (const entry of matches) files.push(read(entry, to + entry.path.slice(from.length)));
+  }
   validatePackage(files, plugin.name, limits, plugin.marketplace);
   const generated = [];
   if (plugin.marketplace?.skills && !files.some(file => manifestPaths.includes(file.path))) {

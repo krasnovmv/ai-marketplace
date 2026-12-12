@@ -90,6 +90,22 @@
       "plugins": [
         { "name": "gamedev" }
       ]
+    },
+    {
+      "id": "tokeneconomizer",
+      "type": "marketplace",
+      "repository": "microsoft/TokenEconomizer",
+      "branch": "main",
+      "selection": "selected",
+      "plugins": [
+        {
+          "name": "tokeneconomizer",
+          "copy": [
+            { "from": "tokeneconomizer", "to": "lib/tokeneconomizer", "required": ["__init__.py"] },
+            { "from": "LICENSE", "to": "LICENSE" }
+          ]
+        }
+      ]
     }
   ],
   "limits": { "maxFileSizeMb": 7, "maxPluginSizeMb": 50 },

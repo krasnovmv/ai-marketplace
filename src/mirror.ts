@@ -50,7 +50,8 @@ export function localFiles(root, pluginName, limits) {
   const prefix = `plugins/${pluginName}`;
   const trackedFiles = new Map();
   const committedFiles = new Map();
-  const tracked = git(root, ['ls-files', '--stage', '-z', '--', prefix]).toString();
+  const metadataPath = `metadata/${pluginName}.json`;
+  const tracked = git(root, ['ls-files', '--stage', '-z', '--', prefix, metadataPath]).toString();
   for (const entry of tracked.split('\0').filter(Boolean)) {
     const match = /^(\d+) ([a-f0-9]+) (\d)\t([\s\S]+)$/.exec(entry);
     check(match && match[3] === '0', prefix, 'unmerged index');
@@ -59,7 +60,10 @@ export function localFiles(root, pluginName, limits) {
   // Git for Windows may turn a checked-out symlink into a regular CRLF text file
   // and report it as 100644 in the index. HEAD remains the authoritative record.
   if (process.platform === 'win32') {
-    for (const entry of readTree(root, 'HEAD')) {
+    const head = readTree(root, 'HEAD');
+    // A staged package update can replace a committed link with a regular file.
+    const samePackage = head.find(e => e.path === metadataPath)?.oid === trackedFiles.get(metadataPath)?.oid;
+    for (const entry of samePackage ? head : []) {
       if (entry.path.startsWith(`${prefix}/`)) committedFiles.set(entry.path, entry);
     }
   }

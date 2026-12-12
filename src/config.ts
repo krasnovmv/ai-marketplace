@@ -86,7 +86,17 @@ export function validateConfig(input) {
     const local = new Set();
     const plugins = source.plugins.map((plugin, i) => {
       const loc = `${field}.plugins[${i}]`;
-      object(plugin, source.type === 'repository' ? ['name', 'enabled', 'path'] : ['name', 'enabled'], loc);
+      object(plugin, source.type === 'repository' ? ['name', 'enabled', 'path', 'copy'] : ['name', 'enabled', 'copy'], loc);
+      const { copy = [] } = plugin;
+      check(Array.isArray(copy), loc, 'expected copy array');
+      const rules = copy.map((rule, j) => {
+        const key = `${loc}.copy[${j}]`;
+        object(rule, ['from', 'to', 'required'], key);
+        const { required = [] } = rule;
+        check(Array.isArray(required), key, 'expected required array');
+        return { from: safePath(rule.from, key), to: safePath(rule.to, key),
+          required: required.map(path => safePath(path, key)) };
+      });
       name(plugin.name, `${loc}.name`);
       check(!local.has(plugin.name), loc, 'duplicate plugin');
       local.add(plugin.name);
@@ -95,7 +105,7 @@ export function validateConfig(input) {
         check(!names.has(plugin.name), loc, `name collision with ${names.get(plugin.name)}`);
         names.set(plugin.name, source.id);
       }
-      return { ...plugin, enabled: pluginEnabled,
+      return { ...plugin, enabled: pluginEnabled, copy: rules,
         ...(source.type === 'repository' ? { path: safePath(plugin.path, `${loc}.path`, true) } : {}) };
     });
     return { ...source, enabled: active, plugins };
