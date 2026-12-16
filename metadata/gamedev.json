@@ -6,10 +6,10 @@
     "repository": "gamedev-skills/awesome-gamedev-agent-skills",
     "branch": "main",
     "path": ".",
-    "commit": "38c4a0267b7fc7e454a53186992ba30d209f04ac"
+    "commit": "5e8c07b9b0298fc565b7336cc5f6e4f2fe655509"
   },
   "marketplace": {
-    "description": "Everything: the master router plus all 79 game-dev skills across every engine, discipline, genre, and workflow.",
+    "description": "Everything: the master router plus all 82 game-dev skills across every engine, discipline, genre, and workflow.",
     "strict": false,
     "skills": [
       "./router",
@@ -45,6 +45,7 @@
       "./skills/unreal/unreal-niagara",
       "./skills/unreal/unreal-packaging",
       "./skills/ebitengine/ebitengine-game",
+      "./skills/web-engines/web-game-playtest",
       "./skills/web-engines/phaser-core",
       "./skills/web-engines/phaser-arcade-physics",
       "./skills/web-engines/pixijs-rendering",
@@ -64,6 +65,7 @@
       "./skills/other-engines/roblox-studio-workflow",
       "./skills/other-engines/roblox-simulator-economy",
       "./skills/disciplines/create-game-assets",
+      "./skills/disciplines/game-visuals",
       "./skills/disciplines/game-ai",
       "./skills/disciplines/procedural-gen",
       "./skills/disciplines/dialogue-systems",
@@ -87,6 +89,7 @@
       "./skills/genres/visual-novel",
       "./skills/genres/survival-crafting",
       "./skills/genres/puzzle",
+      "./skills/workflows/game-loop",
       "./skills/workflows/game-jam",
       "./skills/workflows/prototype-fast",
       "./skills/workflows/steam-publish",
@@ -95,6 +98,6 @@
     ]
   },
   "integrity": {
-    "contentHash": "070b18de4f4a070375cbaf4c04e3f6cd7223f2d8a34edcd7cea29c97452b26a5"
+    "contentHash": "18df19071906b92b197aaddd882cd00109f96944dea70fba987217f5597a431f"
   }
 }

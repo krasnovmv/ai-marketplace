@@ -6,12 +6,12 @@
     "repository": "DietrichGebert/ponytail",
     "branch": "main",
     "path": ".",
-    "commit": "5cc61361772831d090f2f4c37129580d3be692ff"
+    "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67"
   },
   "marketplace": {
     "description": "Forces the laziest solution that works. YAGNI, stdlib first, one line over fifty."
   },
   "integrity": {
-    "contentHash": "8ed540adc1ca8727b37c1c0b86109f7e5a6dfe1f1a433dac6a8d0da6675f5460"
+    "contentHash": "4d4403ffa7c8e4bfcbb6e2d5291ac77fdf02e4649414bf76a8f114594f684958"
   }
 }

@@ -6,12 +6,12 @@
     "repository": "anthropics/knowledge-work-plugins",
     "branch": "main",
     "path": "engineering",
-    "commit": "e91a134584eb798bac7fb0379358006a2b63b965"
+    "commit": "f25a35d97b8f776bae5361a19172c4d23b7694d6"
   },
   "marketplace": {
     "description": "Streamline engineering workflows — standups, code review, architecture decisions, incident response, and technical documentation. Works with your existing tools or standalone."
   },
   "integrity": {
-    "contentHash": "f32df310fbabd1a34325a31e3d34c632da56eb5baf5430cbfc3d2b1dfb6b08e3"
+    "contentHash": "2c8b82d0724e3b282dd8a814535d5eea087c2b4d8f4c94e7d3cd10c2bfdca95a"
   }
 }
