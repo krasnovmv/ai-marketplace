@@ -107,6 +107,24 @@
           ]
         }
       ]
+    },
+    {
+      "id": "pstack-claude",
+      "type": "marketplace",
+      "repository": "michael-denyer/pstack-claude",
+      "branch": "main",
+      "selection": "selected",
+      "plugins": [
+        {
+          "name": "pstack",
+          "copy": [
+            { "from": "NOTICE.md", "to": "NOTICE.md" },
+            { "from": "NOTICE-skills.md", "to": "NOTICE-skills.md" },
+            { "from": "LICENSE-cursor-team-kit", "to": "LICENSE-cursor-team-kit" },
+            { "from": "LICENSE-thermos", "to": "LICENSE-thermos" }
+          ]
+        }
+      ]
     }
   ],
   "limits": { "maxFileSizeMb": 7, "maxPluginSizeMb": 50 },

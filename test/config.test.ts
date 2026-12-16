@@ -13,7 +13,7 @@ test('initial sources, defaults, all exclusions and empty selected', () => {
     'DietrichGebert/ponytail', 'mattpocock/skills', 'obra/superpowers', 'anthropics/claude-plugins-official',
     'anthropics/knowledge-work-plugins', 'talkstream/ru-text',
     'fcakyon/claude-codex-settings', 'rehan-remade/universal-modder', 'gamedev-skills/awesome-gamedev-agent-skills',
-    'microsoft/TokenEconomizer',
+    'microsoft/TokenEconomizer', 'michael-denyer/pstack-claude',
   ]);
   assert(initial.sources.every(s => s.branch === 'main'));
   assert.equal(initial.limits.maxPluginSizeMb, 50);
