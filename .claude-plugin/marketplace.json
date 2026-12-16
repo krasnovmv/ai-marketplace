@@ -21,12 +21,12 @@
       "name": "engineering",
       "source": "./plugins/engineering",
       "description": "Streamline engineering workflows — standups, code review, architecture decisions, incident response, and technical documentation. Works with your existing tools or standalone.",
-      "version": "1.2.0"
+      "version": "1.2.1"
     },
     {
       "name": "gamedev",
       "source": "./plugins/gamedev",
-      "description": "Everything: the master router plus all 79 game-dev skills across every engine, discipline, genre, and workflow.",
+      "description": "Everything: the master router plus all 82 game-dev skills across every engine, discipline, genre, and workflow.",
       "strict": false,
       "skills": [
         "./router",
@@ -62,6 +62,7 @@
         "./skills/unreal/unreal-niagara",
         "./skills/unreal/unreal-packaging",
         "./skills/ebitengine/ebitengine-game",
+        "./skills/web-engines/web-game-playtest",
         "./skills/web-engines/phaser-core",
         "./skills/web-engines/phaser-arcade-physics",
         "./skills/web-engines/pixijs-rendering",
@@ -81,6 +82,7 @@
         "./skills/other-engines/roblox-studio-workflow",
         "./skills/other-engines/roblox-simulator-economy",
         "./skills/disciplines/create-game-assets",
+        "./skills/disciplines/game-visuals",
         "./skills/disciplines/game-ai",
         "./skills/disciplines/procedural-gen",
         "./skills/disciplines/dialogue-systems",
@@ -104,6 +106,7 @@
         "./skills/genres/visual-novel",
         "./skills/genres/survival-crafting",
         "./skills/genres/puzzle",
+        "./skills/workflows/game-loop",
         "./skills/workflows/game-jam",
         "./skills/workflows/prototype-fast",
         "./skills/workflows/steam-publish",
@@ -130,6 +133,12 @@
       "version": "1.3.1"
     },
     {
+      "name": "pstack",
+      "source": "./plugins/pstack",
+      "description": "If you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence. Codex port of the Claude Code plugin; skills are shared, tool names resolve via skills/poteto-mode/references/codex-tools.md. Original pstack by Lauren Tan (poteto).",
+      "version": "0.9.188"
+    },
+    {
       "name": "ru-text",
       "source": "./plugins/ru-text",
       "description": "Russian text quality for AI agents — neuroslop cleanup, typography, information style, editorial standards, UX writing, business correspondence. Scores text 0–10. 2,000+ linguistic atoms.",
@@ -139,7 +148,7 @@
       "name": "simplify",
       "source": "./plugins/simplify",
       "description": "Review changed code for reuse, redundancy, and over-engineering, then apply fixes.",
-      "version": "1.1.15"
+      "version": "1.1.16"
     },
     {
       "name": "superpowers",

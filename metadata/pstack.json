@@ -1,0 +1,18 @@
+{
+  "name": "pstack",
+  "source": {
+    "id": "pstack-claude",
+    "type": "marketplace",
+    "repository": "michael-denyer/pstack-claude",
+    "branch": "main",
+    "path": "plugins/pstack",
+    "commit": "843f044e93e711ab78a4dbbf617570ca0873f676"
+  },
+  "marketplace": {
+    "description": "If you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence. Original pstack by Lauren Tan (poteto).",
+    "version": "0.9.188"
+  },
+  "integrity": {
+    "contentHash": "b34d32a3bc94ebb7e60416e77b8ad9a0685aa3709dacbb35c23b5e15f1dabb2e"
+  }
+}
