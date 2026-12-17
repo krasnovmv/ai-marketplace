@@ -6,9 +6,9 @@
     "repository": "fcakyon/claude-codex-settings",
     "branch": "main",
     "path": "plugins/simplify",
-    "commit": "cb790c2da5e822b614cc01ef9afb27f0bb134cf5"
+    "commit": "75a198fecd7ab7907581e2457c9a8f68c95bdf99"
   },
   "integrity": {
-    "contentHash": "610597f903bca6d1ed565c45d0adddf9ce60f1f2033cdb1fc933f6864b1c524b"
+    "contentHash": "891c3cfc39e00bf46a0fda1cbaa83a7b07ee239fdafc7df28d2bc30a3dc0bba7"
   }
 }

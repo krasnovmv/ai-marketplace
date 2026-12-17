@@ -2,7 +2,11 @@
 
 Thanks for your interest in improving **awesome-gamedev-agent-skills**. This collection
 values correct, lean, original skills over volume. Please read this guide and the
-authoring standard in [`docs/SKILL-FORMAT.md`](docs/SKILL-FORMAT.md) before opening a PR.
+authoring standard in [`docs/SKILL-FORMAT.md`](docs/SKILL-FORMAT.md) before opening a PR,
+and check your change against the [PR checklist](#pr-checklist-the-rubric).
+
+Planning a new skill or engine? [Open an issue](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/issues/new)
+first. Every new skill adds its description to every full install, so we add them sparingly.
 
 ## What a skill is
 
@@ -137,12 +141,14 @@ Background reading: Anthropic's
 
 ## Updating the router when you add a skill
 
-Keep [the router](router/SKILL.md) small. The host already exposes names and descriptions.
-When adding a skill, update the detailed lookup in the same PR.
+Keep the body of [the router](router/SKILL.md) small. Some hosts show only skill names, or
+cut descriptions from a full install, so the router also keeps a names-only list. When adding
+a skill, update both in the same PR.
 
-1. **Routing table.** Add the name, triggers and any engine bindings to
-   [the full table](router/references/routing-table.md). Update the router body if the
-   skill changes a common first move or resolves an important overlap.
+1. **Routing table and name list.** Add the name, triggers and any engine bindings to
+   [the full table](router/references/routing-table.md), and add the name to the router's
+   **All skills** list. Update the router body if the skill changes a common first move or
+   resolves an important overlap.
 2. **Detection.** For a new engine or project-file signal, update the target table
    in the router and [engine detection](router/references/engine-detection.md).
 3. **Composition (genres).** If it's a genre, list the skills it `composes:` so it links out
@@ -153,8 +159,9 @@ When adding a skill, update the detailed lookup in the same PR.
    [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json), then update the README
    catalog/count. The validator checks these connections.
 
-Keep the router lean: it dispatches by `name` + `description`, so a precise description (see
-[Required frontmatter](docs/SKILL-FORMAT.md#required-frontmatter)) does most of the routing work.
+Keep the router lean. Hosts that show descriptions pick mostly by `name` + `description`, so a
+precise description (see [Required frontmatter](docs/SKILL-FORMAT.md#required-frontmatter))
+does most of the routing work.
 
 ## Commits & PRs
 
