@@ -133,12 +133,30 @@
     "design": [".mcp.json"],
     "data": [".mcp.json"],
     "productivity": [".mcp.json"],
+    "gamedev": [
+      "README.md",
+      "docs/assets/**",
+      "scripts/site/**",
+      "scripts/generate-site.py",
+      "scripts/check-site.py",
+      "scripts/run-trigger-evals.py",
+      "evals/**",
+      "tests/**"
+    ],
+    "superpowers": [
+      "docs/plans/**",
+      "docs/superpowers/**",
+      "RELEASE-NOTES.md",
+      "tests/**"
+    ],
     "ponytail": [
+      "tests/**",
       "assets/**",
       "!assets/codex-icon.png",
       "!assets/logo.png"
     ],
     "universal-modder": [
+      "tests/**",
       "docs/media/**",
       "!docs/media/logo-128.png",
       "!docs/media/logo.png"
