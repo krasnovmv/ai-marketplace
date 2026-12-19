@@ -6,12 +6,12 @@
     "repository": "microsoft/TokenEconomizer",
     "branch": "main",
     "path": "plugin",
-    "commit": "79ca52979eebc1481f4403e038df7bed9d297a07"
+    "commit": "7cdeb264383e9600445b1d86a6d5a4304a540ead"
   },
   "marketplace": {
     "description": "Micro-skills learned per repository, tool pruning of tools a repository never uses (one command gives them back), and a failure-loop guard."
   },
   "integrity": {
-    "contentHash": "5371c07eb113daede341ec66765f62c53776dbd27d1d21fdab37c6a09ad3d951"
+    "contentHash": "d9a58c513ce7366c6a53fc5ffb3781b5fa3c2292d97638008e615c04ed71d040"
   }
 }
