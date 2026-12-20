@@ -227,13 +227,15 @@ def cmd_status(args):
     ledger = accounting.summarize(ctx.store.read_lines("ledger.jsonl"))
     # Sessions imported from the agent's history are counted apart from the plugin's own.
     inj_imported = int(inj.get("imported_sessions", 0) or 0)
+    inj_routed = int(inj.get("routed_sessions", 0) or 0)
     unt_imported = int(unt.get("imported_sessions", 0) or 0)
     out.update({
         "microskills": {"profile": cfg.microskills,
                         "injected_lines": sum(1 for ln in (inj.get("rendered") or "").splitlines()
                                               if ln.startswith("- ")),
                         "sessions_folded": int(inj.get("sessions", 0) or 0) - inj_imported,
-                        "imported_sessions": inj_imported},
+                        "imported_sessions": inj_imported,
+                        "routed_sessions": inj_routed},
         "toolprune": {"mode": cfg.toolprune,
                       "sessions": int(unt.get("sessions", 0) or 0) - unt_imported,
                       "prompts": (int(unt.get("prompts", 0) or 0)
@@ -287,7 +289,8 @@ def cmd_status(args):
     print(f"  microskills  {i['injected_lines']} fact(s) injected at session start "
           f"({i['sessions_folded']} sessions learned from"
           + (f", +{i['imported_sessions']} from earlier history" if i["imported_sessions"]
-             else "") + ")")
+             else "")
+          + (f", +{inj_routed} launched elsewhere" if inj_routed else "") + ")")
     u = out["toolprune"]
     if not denylist.supports(ctx.host.name):
         print("  toolprune    not available on this host")
@@ -721,6 +724,7 @@ def _config_view(cfg):
         "enabled": d.pop("enabled"),
         "microskills": {"state": "off" if cfg.microskills == "off" else "on",
                         "microskills": d.pop("microskills"),
+                        "microskills_repo_scope": d.pop("microskills_repo_scope"),
                         "microskills_max_facts": d.pop("microskills_max_facts"),
                         "microskills_max_tokens": d.pop("microskills_max_tokens"),
                         "microskills_propose_every": d.pop("microskills_propose_every")},
@@ -993,13 +997,13 @@ def cmd_doctor(args):
         ok = False
     import shutil as _sh
     # Only the agents installed here: a Codex-only machine has no Claude Code catalog to probe.
-    agents = [h for h in ("antigravity", "claude", "codex", "copilot", "droid", "grok", "hermes",
-                          "opencode", "pi")
+    agents = [h for h in ("antigravity", "claude", "codex", "copilot", "droid", "dsh", "grok",
+                          "hermes", "opencode", "pi")
               if _sh.which(sidecall.claude_cli() if h == "claude" else
                            sidecall.hermes_cli() if h == "hermes" else
                            "agy" if h == "antigravity" else h)]
     print("agents      " + (', '.join(agents) or 'none of antigravity (agy), claude, codex, '
-                             'copilot, droid, grok, hermes, opencode, pi on PATH'))
+                             'copilot, droid, dsh, grok, hermes, opencode, pi on PATH'))
     ctx = _ctx(args)          # the per-agent lines below read the settings in effect
     for h in agents:
         pause = sidecall.paused(h, root)
@@ -1047,6 +1051,11 @@ def cmd_doctor(args):
             side = ("off (set `droid_sidecall=on` or TE_DROID_SIDECALL=1 to try them)")
         print(f"droid       sessions {sessions}; side calls {side}; tool pruning is not "
               f"available in the TUI")
+    if "dsh" in agents:
+        side = ("on (TE_DSH_SIDECALL=1)" if sidecall.dsh_enabled()
+                else "off (set TE_DSH_SIDECALL=1 to try them)")
+        print(f"dsh         side calls {side}; the plugin is installed per profile with "
+              f"`dsh plugin --profile <name> add link:<plugin>/dsh`")
     if "hermes" in agents:
         link = os.path.join(sidecall.hermes_home(), "plugins", "tokeneconomizer")
         print(f"hermes      plugin {'linked at ' + link if os.path.exists(link) else 'not in ' + link}"
