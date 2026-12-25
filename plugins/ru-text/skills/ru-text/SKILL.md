@@ -2,7 +2,7 @@
 name: ru-text
 description: >
   Russian text quality. Triggers: вычитай, проверь текст, поправь, отредактируй,
-  причеши, ru-text. Typography silently on any Russian output; deeper editing on
+  причеши, ru-text. Typography in any Russian output; deeper editing on
   request. Info-style, editorial, UX writing, business correspondence, AI-text cleanup.
 metadata:
   openclaw:
@@ -14,18 +14,20 @@ metadata:
 # ru-text — Russian Text Quality
 
 Independent Russian text quality reference by Arseniy Kamyshev.
-With gratitude to the authors whose work shaped modern Russian text standards.
+Gratitude to the authors who shaped Russian text standards.
 Credits and recommended reading: `references/sources.md`
 
-**Style priority**: if the user explicitly requests a style (casual, academic, SEO, literary), their prompt overrides these default rules where they conflict. The instructions' own typography is not a style request.
+**Style priority**: a style the user explicitly requests (casual, academic, SEO, literary) overrides these defaults where they conflict. The instructions' own typography is not a style request.
 
-**Reviewing vs. rewriting**: when *checking* or proofreading existing text or a file, return the corrected version plus a list of changes — do not silently overwrite the source file. Rewrite a file in place only when the user explicitly asks.
+**Reviewing vs. rewriting**: when checking or proofreading text or files, return the corrected version plus a change list, typography included. Rewrite in place only when explicitly asked.
 
-**Someone else's words stay theirs**: quoted material, code blocks and third-party text inside the user's document are reproduced as-is. Report an issue you see in them if it matters; never rewrite them.
+**Fixed typography in user text during another task** (shortening, adding): say so in the reply's last line, in its language: «Типографика поправлена с ru-text». Once per text, never inside it, files or commits; no visible fix, JSON or «только текст»: no line.
+
+**Someone else's words stay theirs**: never rewrite quoted material, code blocks or third-party text inside the user's document; report an issue there if it matters.
 
 ## Always-On: Typography
 
-Apply to ALL Russian text output — silently: fix, don't announce.
+Apply to ALL Russian text output.
 
 | Rule | Wrong | Correct |
 |---|---|---|
@@ -43,11 +45,11 @@ Apply to ALL Russian text output — silently: fix, don't announce.
 | Ruble sign after number, NBSP | 1500₽ | 1 500 ₽ |
 | Percent glued (non-GOST) | 100 % | 100% |
 
-Full typography reference: `references/typography.md`
+Typography reference: `references/typography.md`
 
 `/ru-text:ru-score` — text quality score (0–10, 5 dimensions).
 
-## Top Stop-Words (when writing or editing on request)
+## Top Stop-Words (writing or editing on request)
 
 | Stop-word | Replace with |
 |---|---|
@@ -85,8 +87,8 @@ If the path is not resolved, search: `Glob("**/ru-text/references/scoring.md")` 
 
 Before delivering Russian text:
 
-- [ ] Quotes: «» primary, „“ nested
-- [ ] Dashes: — in text (NBSP before it), – in ranges, - only in compounds; max 1–2 per paragraph (a parallel row counts as one, dialogue dashes as none); trim to the limit, not to zero; edit a row whole or not at all
-- [ ] NBSP after в, к, с, о, у, и, а, я
-- [ ] Ellipsis: … (single char)
-- [ ] No double spaces, no space before punctuation
+- Quotes: «» primary, „“ nested
+- Dashes by the table; - only in compounds; max 1–2 per paragraph (a parallel row counts as one, dialogue dashes as none); trim to the limit, not to zero; edit a row whole or not at all
+- NBSP after в, к, с, о, у, и, а, я; unseen codepoint — no error reported, no NBSP claimed
+- Ellipsis: … (single char)
+- No double spaces, no space before punctuation
