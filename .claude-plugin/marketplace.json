@@ -26,7 +26,7 @@
     {
       "name": "gamedev",
       "source": "./plugins/gamedev",
-      "description": "Everything: the master router plus all 82 game-dev skills across every engine, discipline, genre, and workflow.",
+      "description": "Everything: the master router and all the game-dev skills, across every engine, discipline, genre, and workflow.",
       "strict": false,
       "skills": [
         "./router",
@@ -136,13 +136,13 @@
       "name": "pstack",
       "source": "./plugins/pstack",
       "description": "If you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence. Codex port of the Claude Code plugin; skills are shared, tool names resolve via skills/poteto-mode/references/codex-tools.md. Original pstack by Lauren Tan (poteto).",
-      "version": "1.0.0"
+      "version": "1.0.3"
     },
     {
       "name": "ru-text",
       "source": "./plugins/ru-text",
-      "description": "Russian text quality for AI agents — neuroslop cleanup, typography, information style, editorial standards, UX writing, business correspondence. Scores text 0–10. 2,000+ linguistic atoms.",
-      "version": "2.10.10"
+      "description": "Russian text quality for AI agents, when you ask: typography, bureaucratic register, seventeen tells of machine-written text, information style, UX writing, business correspondence. Scores text 0–10. Over 2,000 linguistic atoms.",
+      "version": "3.0.0"
     },
     {
       "name": "simplify",

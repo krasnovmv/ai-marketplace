@@ -10,7 +10,7 @@ Found a wrong rule, a missing pattern, or a plugin bug? [Open an issue](https://
 
 ### Suggest rules
 
-New rules go to `skills/ru-text/references/addenda.md` (AD-1, AD-2, ...), not to domain reference files. Include:
+New rules go to one of the `skills/ru-text/references/addenda-*.md` files (AD-1, AD-2, ...), not to domain reference files; the index `addenda.md` says which rules live where. Include:
 - The rule itself (wrong/correct pair)
 - Which domain it belongs to
 - A published source if applicable
@@ -56,10 +56,20 @@ work through the model reading the rules.) If you want to build one from these r
 free to — the corpus is MIT, and that includes commercial use. It simply lives in your
 repository rather than this one.
 
-What is very welcome: new rules and corrections to existing ones (see the rule-acceptance
-criteria in `skills/ru-text/references/addenda.md`), counter-examples that keep a rule from
-firing on live speech, translations, and reports of false positives with the text that caused
-them.
+What is very welcome: new rules and corrections to existing ones, counter-examples that keep a
+rule from firing on live speech, translations, and reports of false positives with the text that
+caused them.
+
+### What a new rule needs
+
+- **A ground that can be read.** A reference book, a standard or an open example of use. «The
+  model once corrected it this way» is not a ground: the next run may do otherwise.
+- **An example and a counter-example.** The phrase before and after, and a phrase that looks the
+  same and is right as it stands.
+- **No clash with a rule already here.** Name the closest one and say what yours adds.
+
+New rules from practice go into the `addenda-*.md` files beside `addenda.md` and take the next free
+AD number; numbers already given are never changed.
 
 ## Code of Conduct
 
@@ -67,4 +77,7 @@ Be respectful. We're here to make Russian text better, not to argue about it. Th
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE).
+By contributing — a pull request, or a rule, example or correction proposed in an issue or a comment — you
+confirm that it is your own work or that you have the right to submit it, and you license it under the
+[MIT License](LICENSE) to everyone: free of charge, worldwide, for the full term of copyright, including use
+in closed and paid products.

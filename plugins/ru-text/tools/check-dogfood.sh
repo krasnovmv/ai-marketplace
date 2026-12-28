@@ -264,7 +264,11 @@ guard_complete() { # $1=label  $2=value  $3=claim list
         # A letter before the digits means an identifier, not a count: typography.md
         # carries rule R92, and a guard that reads it as a stale claim about the
         # catalogue is the crying-wolf failure this design exists to avoid.
-        grep -nE "(^|[^0-9A-Za-zА-Яа-яЁё])$2([^0-9]|$)" "$f" 2>/dev/null | sed "s|^|$f:|"
+        # A decimal is not a count either: «2.92:1» is a contrast ratio, and its «92» is the
+        # fraction's tail; the same goes for the Russian comma, «2,92». The digits-dot-digits
+        # and digits-comma-digits runs are blanked before the match (the line count stays, so
+        # the hit still names its line).
+        sed -E 's/[0-9]+[.,][0-9]+//g' "$f" 2>/dev/null | grep -nE "(^|[^0-9A-Za-zА-Яа-яЁё])$2([^0-9]|$)" | sed "s|^|$f:|"
       done)
   if [ -z "$hits" ]; then
     ok "$1: no unregistered occurrence of $2 outside the listed places"
@@ -429,9 +433,10 @@ PYN
 
 tells_report() { # $1 = verify | print
   python3 - "$1" <<'PYT'
-import bisect, io, re, subprocess, sys
+import bisect, glob, io, re, subprocess, sys
 
-ADDENDA = 'skills/ru-text/references/addenda.md'
+# The index and the four files of rules it points to (split in 3.0).
+ADDENDA = 'skills/ru-text/references/addenda*.md'
 EXCLUDES = 'Not a neuroslop tell'
 MODE = sys.argv[1]
 
@@ -456,15 +461,27 @@ EN = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'n
 # ten. The word forms above are kept because English prose spells it out and because a stale
 # claim may still arrive spelled — the sweep must recognise both to catch it.
 CLAIMS = [
-    ('README.md',    '{N} признаков машинного текста (нейрослоп)'),
+    ('README.md',    'находит {N} признаков ИИ-текста'),
     ('README.md',    'Всего таких признаков {N}'),
-    ('README.md',    '{N} признаков машинного текста с'),
+    ('README.md',    '{N} признаков ИИ-текста с'),
     ('README.en.md', '{EN} tells of machine-written text'),
     ('README.en.md', 'There are {EN} such tells in all'),
     ('README.en.md', '{EN} tells of machine writing'),
     # The Codex manifest's listing text (2.10.1): the OpenAI directory shows it as the long
     # description, so it states the count to users like a README does.
     ('.codex-plugin/plugin.json', '{EN} tells of machine-written Russian'),
+    # Its Russian translation (3.0, plan step 5.3: publication.translations.ru-RU). The vendor
+    # validates and keeps it but does not show it yet («Importing them doesn't yet change the text
+    # shown in the Plugins Directory», submission.md, read 09.12.2026); held now, so the count is
+    # true on the day it is shown.
+    ('.codex-plugin/plugin.json', '{N} признаков ИИ-текста (нейрослоп)'),
+    # The one-line descriptor of every manifest (3.0, plan step 2.4): catalogues show it as the listing line.
+    ('.claude-plugin/plugin.json', '{EN} tells of machine-written text,'),
+    ('.claude-plugin/marketplace.json', '{EN} tells of machine-written text,'),
+    ('.codex-plugin/plugin.json', '{EN} tells of machine-written text,'),
+    ('.cursor-plugin/plugin.json', '{EN} tells of machine-written text,'),
+    ('gemini-extension.json', '{EN} tells of machine-written text,'),
+    ('openclaw.plugin.json', '{EN} tells of machine-written text,'),
     # The roadmaps describe the corpus in the present tense — «Those are v2.0 and they are
     # finished» — so they are consumers, not history, and the wholesale `docs/` exemption
     # was hiding three of them at the previous count.
@@ -479,10 +496,10 @@ def die(msg, detail=()):
         sys.stdout.write('        %s\n' % line)
     sys.exit(1)
 
-try:
-    text = io.open(ADDENDA, encoding='utf-8').read()
-except OSError:
+sources = sorted(glob.glob(ADDENDA))
+if not sources:
     die('%s is missing — the tell count cannot be read' % ADDENDA)
+text = '\n'.join(io.open(p, encoding='utf-8').read() for p in sources)
 
 # `\b` after the number, not a literal dot: `## AD-19 Uppercase` with the dot forgotten
 # used to be silently uncounted, which is a wrong PASS produced by a typo.
@@ -601,6 +618,10 @@ EXEMPT = [
      'inside a verbatim quotation of the author — rewriting it would falsify the quote'),
     ('skills/ru-text/references/info-style.md', 'Три признака слабого текста',
      'corpus content: §C counts weaknesses of a text, not tells of a machine'),
+    ('README.md', 'хотя бы один признак ИИ-текста',
+     'the threshold of the fast pass, «at least one»: a trigger, not a count of the corpus'),
+    ('README.en.md', 'even one tell of AI-written text',
+     'the threshold of the fast pass, «even one»: a trigger, not a count of the corpus'),
 ]
 
 registered = {}
@@ -786,6 +807,121 @@ else
   printf '        README.en.md  %s\n' "$pr_en"
   printf '        probe-install %s\n' "$pr_probe"
 fi
+
+# The three example requests are stated in four places (README.md, README.en.md, the Codex
+# `defaultPrompt`, docs/directory-card.md). They must be the same three, in the same order, each
+# led to the same skill; the English translations in README.en.md and the card must match too.
+examples_agree() {
+  python3 -I - <<'PYX'
+import io, json, re, sys
+def rd(p):
+    try: return io.open(p, encoding='utf-8').read()
+    except OSError: return None
+ru, en, card, cj = rd('README.md'), rd('README.en.md'), rd('docs/directory-card.md'), rd('.codex-plugin/plugin.json')
+if None in (ru, en, card, cj):
+    print("  FAIL  the example requests: one of README.md, README.en.md, docs/directory-card.md, .codex-plugin/plugin.json is missing"); sys.exit(1)
+SK = r"`(ru-text|ru-check|ru-score)`"
+def norm(t): return re.sub(r"\s+", " ", t.replace(" ", " ")).strip()
+r_ru = [(norm(m.group(1)), m.group(2)) for m in re.finditer(r"^- «([^»\n]+)»\s+—\s+[^\n]*\(" + SK + r"\)[;.]$", ru, re.M)]
+r_en = [(norm(m.group(1)), norm(m.group(2)), m.group(3)) for m in re.finditer(r'^- "([^"\n]+)"\s+\("([^"\n]+)"\)\s+—\s+[^\n]*\(' + SK + r"\)[;.]$", en, re.M)]
+head, _, tail = card.partition("## In English")
+c_ru = [(norm(m.group(1)), m.group(2)) for m in re.finditer(r"^\d\. «([^»\n]+)»\s+—\s+навык " + SK, head, re.M)]
+c_en = [(norm(m.group(1)), norm(m.group(2)), m.group(3)) for m in re.finditer(r'^\d\. "([^"\n]+)"\s+\("([^"\n]+)"\)\s+—\s+the ' + SK, tail, re.M)]
+try: dp = [norm(x) for x in json.loads(cj)["interface"]["defaultPrompt"]]
+except (ValueError, KeyError, TypeError): dp = []
+sets = {"README.md": r_ru, "README.en.md": r_en, "docs/directory-card.md (RU)": c_ru, "docs/directory-card.md (EN)": c_en}
+bad = [k + " holds %d" % len(v) for k, v in sets.items() if len(v) != 3]
+if len(dp) != 3: bad.append(".codex-plugin/plugin.json defaultPrompt holds %d" % len(dp))
+if bad:
+    print("  FAIL  the example requests: three expected in every place, but " + "; ".join(bad)); sys.exit(1)
+want = [(t, k) for t, k in r_ru]
+diffs = []
+if [t for t, _ in r_ru] != dp: diffs.append("README.md vs .codex-plugin/plugin.json defaultPrompt")
+if [(t, k) for t, _, k in r_en] != want: diffs.append("README.en.md vs README.md (request or skill)")
+if c_ru != want: diffs.append("docs/directory-card.md (RU) vs README.md")
+if [(t, k) for t, _, k in c_en] != want: diffs.append("docs/directory-card.md (EN) vs README.md (request or skill)")
+if [tr for _, tr, _ in r_en] != [tr for _, tr, _ in c_en]: diffs.append("English translations: README.en.md vs docs/directory-card.md")
+if diffs:
+    print("  FAIL  the example requests differ between the files that must state them alike: " + "; ".join(diffs)); sys.exit(1)
+print("  ok    the three example requests agree in README.md, README.en.md, defaultPrompt and docs/directory-card.md")
+PYX
+}
+if examples_agree; then :; else fail=$((fail + 1)); fi
+
+# ── the addenda index and the size of a reference file ────────────────────────
+# Codex and Antigravity read a file up to 10,000 tokens or 800 lines and cut the rest in silence, so
+# a rule past the cut does not exist for them. Bytes stand in for tokens: over these files the o200k
+# tokenizer gave at most 0.244 tokens per byte (typography.md, 25.12.2026), so 40,000 bytes stay under.
+# The index names the file of every AD rule; a rule in another file, in two or in none is a rule the
+# check is sent past.
+references_fit() {
+  python3 - <<'PYZ'
+import glob, os, re, sys
+D = 'skills/ru-text/references/'
+bad = []
+for p in sorted(glob.glob(D + '*.md')):
+    raw = open(p, 'rb').read()
+    if len(raw) > 40000 or raw.count(b'\n') > 800:
+        bad.append('%s: %d bytes, %d lines — the limit is 40000 and 800' % (os.path.basename(p), len(raw), raw.count(b'\n')))
+index = open(D + 'addenda.md', encoding='utf-8').read()
+said = {}
+for rules, name in re.findall(r'(?m)^\| ((?:AD-\d+(?:, )?)+) \| `(addenda-[a-z]+\.md)` \|$', index):
+    for ad in rules.split(', '):
+        said.setdefault(ad, []).append(name)
+real = {}
+for p in sorted(glob.glob(D + 'addenda*.md')):
+    for ad in re.findall(r'(?m)^## (AD-\d+)\b', open(p, encoding='utf-8').read()):
+        real.setdefault(ad, []).append(os.path.basename(p))
+for ad in sorted(set(said) | set(real), key=lambda x: int(x[3:])):
+    if said.get(ad) != real.get(ad) or len(real.get(ad, [])) != 1:
+        bad.append('%s: the index sends to %s, the rule is in %s' % (ad, said.get(ad, 'nowhere'), real.get(ad, 'no file')))
+# A rule with a file but no sign is a rule the reader is never sent to; a heading with no body is a rule
+# in name only; a sign row that names a rule in brackets of another file would send past it.
+signs = set()
+for line in index.split('\n'):
+    cells = [c.strip() for c in line.strip().strip('|').split('|')]
+    if line.startswith('|') and len(cells) == 2 and not re.search(r'`addenda-', line):
+        signs.update(c for c in cells if re.fullmatch(r'AD-\d+', c))
+for ad in sorted(set(real) - signs, key=lambda x: int(x[3:])):
+    bad.append('%s: no sign of it in the tables of the index' % ad)
+for p in sorted(glob.glob(D + 'addenda-*.md')):
+    for part in re.split(r'(?m)^(?=## )', open(p, encoding='utf-8').read())[1:]:
+        ad = re.match(r'## (AD-\d+)\b', part)
+        if ad and ('**Problem:**' not in part or len(re.findall(r'(?m)^%s\.\d+' % re.escape(ad.group(1)), part)) == 0):
+            bad.append('%s: %s holds its heading and not its rules' % (ad.group(1), os.path.basename(p)))
+if bad or not real:
+    print('  FAIL  the reference files:')
+    for b in bad or ['no AD rule found']:
+        print('        ' + b)
+    sys.exit(1)
+print('  ok    every reference file fits 40000 bytes and 800 lines; the index leads to all %d AD rules' % len(real))
+PYZ
+}
+if references_fit; then :; else fail=$((fail + 1)); fi
+
+# ── What the full check reads, in kilobytes ─────────────────────────────────────────
+# Both READMEs tell what a full check costs in context, and nobody recounted it: «147» stayed when the
+# check began to read every file of the AD rules, which with its own instructions makes 251 (review of 26.12.2026).
+full_check_size() {
+  python3 - <<'PYF'
+import glob, os, re, sys
+R = 'skills/ru-text/references/'
+always = ['skills/ru-check/SKILL.md'] + [R + f for f in ('typography.md', 'anti-patterns.md', 'info-style.md', 'editorial-punctuation.md', 'editorial-grammar.md')] + glob.glob(R + 'addenda*.md')
+rest = [R + 'ux-writing.md', R + 'business-writing.md']
+low = sum(map(os.path.getsize, always)) / 1024
+high = low + sum(map(os.path.getsize, rest)) / 1024
+bad = 0
+for name, shape in (('README.md', r'от\s(\d+)\sдо\s(\d+)\sкилобайт'), ('README.en.md', r'(\d+) to (\d+) kilobytes')):
+    said = re.findall(shape, open(name, encoding='utf-8').read())
+    if len(said) != 1 or abs(int(said[0][0]) - low) > 3 or abs(int(said[0][1]) - high) > 3:
+        print('  FAIL  %s says the full check reads %s kilobytes, and it reads %d to %d' % (name, ' to '.join(said[0]) if said else 'no number of', low, high))
+        bad = 1
+if not bad:
+    print('  ok    both READMEs say what a full check reads: %d to %d kilobytes' % (low, high))
+sys.exit(bad)
+PYF
+}
+full_check_size || fail=$((fail + 1))
 
 [ "$fail" -eq 0 ] && { echo "check-dogfood: PASS"; exit 0; }
 echo "check-dogfood: FAIL — $fail check(s)"

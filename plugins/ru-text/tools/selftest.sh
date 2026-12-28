@@ -66,7 +66,11 @@ fresh_copy() {
   # silently rather than fatally — a case may deliberately be run against a partial tree.
   cp -R "$ROOT/.claude-plugin" "$ROOT/.codex-plugin" "$ROOT/.cursor-plugin" "$d/" 2>/dev/null || true
   mkdir -p "$d/.claude"
-  for f in gemini-extension.json openclaw.plugin.json README.md README.en.md INSTALL.md INSTALL.en.md .claude/CLAUDE.md; do
+  # LICENSE and the policy files joined with check-listing.sh (item 11 wants a LICENSE; the
+  # release-tree builder copies the rest).
+  for f in gemini-extension.json openclaw.plugin.json README.md README.en.md INSTALL.md INSTALL.en.md .claude/CLAUDE.md \
+           LICENSE SECURITY.md SUPPORT.md PRIVACY_POLICY.md PRIVACY_POLICY.ru.md TERMS.md TERMS.ru.md \
+           TRADEMARKS.md TRADEMARKS.ru.md; do
     [ -f "$ROOT/$f" ] && cp "$ROOT/$f" "$d/$f" 2>/dev/null
   done
   cp -R "$ROOT/notion" "$d/notion" 2>/dev/null || true
@@ -77,7 +81,6 @@ fresh_copy() {
   # The images the manifests point at. check-assets.sh reads them, and a copy without them
   # reports every reference as missing — a failure about the fixture, not about the case.
   cp -R "$ROOT/assets" "$d/assets" 2>/dev/null || true
-  cp "$ROOT/logo-round.png" "$d/logo-round.png" 2>/dev/null || true
   # A repository, not just a directory: check-dogfood walks `git ls-files`, so a copy that
   # is not one fails inside every case for a reason no case is about.
   ( cd "$d" && git init -q . && git add -A ) >/dev/null 2>&1 || true
@@ -117,7 +120,7 @@ fi
 # ── 1. file count ─────────────────────────────────────────────────────────────
 d=$(fresh_copy)
 rm "$d/skills/ru-text/references/sources.md"
-expect_fail "a deleted reference file is caught" "references/ holds 9 .md files" "$d"
+expect_fail "a deleted reference file is caught" "references/ holds 13 .md files" "$d"
 
 # ── 2. §B byte identity ───────────────────────────────────────────────────────
 # A replacement reworded inside the frozen section. The paid MCP serves this string
@@ -226,41 +229,43 @@ else
   ok "--print refuses a passive table without its probe row"
 fi
 
-# ── 6d. the AD trigger blocks of addenda.md ───────────────────────────────────
-A=skills/ru-text/references/addenda.md
+# ── 6d. the AD trigger blocks (addenda-*.md) ───────────────────────────────────
+AR=skills/ru-text/references
 d=$(fresh_copy)
-perl -i -pe 's{^- «различные факторы» / «ряд факторов»}{- «различные факторы» / «ряд причин»}' "$d/$A"
+perl -i -pe 's{^- «различные факторы» / «ряд факторов»}{- «различные факторы» / «ряд причин»}' "$d/$AR/addenda-substance.md"
 expect_fail "a byte changed inside a trigger block is caught" "AD trigger blocks changed" "$d"
 
 # The heading travels with the block: renumbering a rule changes nothing inside its list, and
 # only the checksum over heading + block sees it.
 d=$(fresh_copy)
-perl -i -pe 's{^## AD-12\. }{## AD-19. }' "$d/$A"
+perl -i -pe 's{^## AD-12\. }{## AD-19. }' "$d/$AR/addenda-substance.md"
 expect_fail "a trigger block moved to another rule number is caught" "AD trigger blocks changed" "$d"
 
 d=$(fresh_copy)
-grep -v '^- «исследования показывают»' "$d/$A" > "$d/t" && mv "$d/t" "$d/$A"
+grep -v '^- «исследования показывают»' "$d/$AR/addenda-substance.md" > "$d/t" && mv "$d/t" "$d/$AR/addenda-substance.md"
 expect_fail "a deleted trigger item is caught" "61 items in the trigger blocks" "$d"
 
 # A singular header turned plural drags its prose quotes into the window — only the plural
 # count moves, the total stays 14.
 d=$(fresh_copy)
-perl -i -pe 's{^\*\*Trigger construction:\*\* `U\+002C`}{**Trigger constructions:** `U+002C`}' "$d/$A"
+perl -i -pe 's{^\*\*Trigger construction:\*\* `U\+002C`}{**Trigger constructions:** `U+002C`}' "$d/$AR/addenda-marks.md"
 expect_fail "a singular trigger header turned plural is caught" "13 plural trigger blocks" "$d"
 
+# The block is found by the heading of its rule (AD-4, AD-13), not by a line number: an
+# insertion above it must not break the test.
 # A new singular block — codepoint triggers the service does not read — moves only the total.
 d=$(fresh_copy)
-perl -i -pe 's{^(\*\*Trigger constructions:\*\*)$}{**Trigger construction:** a new codepoint trigger.\n\n$1} if $. == 263' "$d/$A"
+perl -i -pe 'if (/^## /) { $h = $_ } s{^(\*\*Trigger constructions:\*\*)$}{**Trigger construction:** a new codepoint trigger.\n\n$1} if $h =~ /^## AD-4\./' "$d/$AR/addenda-constructions.md"
 expect_fail "a new singular trigger block is caught" "15 trigger blocks of either number" "$d"
 
 # A top-level heading dropped between a rule and its block cuts the block off: the service no
 # longer reads it, and neither does the window — checksum, block count and items all move.
 d=$(fresh_copy)
-perl -i -pe 's{^(\*\*Trigger constructions:\*\*)$}{## Sources\n\n$1} if $. == 774' "$d/$A"
+perl -i -pe 'if (/^## /) { $h = $_ } s{^(\*\*Trigger constructions:\*\*)$}{## Sources\n\n$1} if $h =~ /^## AD-13\./' "$d/$AR/addenda-substance.md"
 expect_fail "a trigger block cut off from its rule by a heading is caught" "11 plural trigger blocks" "$d"
 
 d=$(fresh_copy)
-perl -i -pe 's{^- «Отличный вопрос!» / }{- «Отличный вопрос» / }' "$d/$A"
+perl -i -pe 's{^- «Отличный вопрос!» / }{- «Отличный вопрос» / }' "$d/$AR/addenda-voice.md"
 expect_fail "a reworded trigger probe item is caught" "trigger probe item is" "$d"
 
 d=$(fresh_copy)
@@ -268,7 +273,7 @@ grep -v '^trigger_items=' "$d/tools/frozen.sha256" > "$d/t" && mv "$d/t" "$d/too
 expect_fail "a missing trigger baseline key is caught" "trigger_items is not recorded" "$d"
 
 d=$(fresh_copy)
-grep -v '^- «Отличный вопрос!»' "$d/$A" > "$d/t" && mv "$d/t" "$d/$A"
+grep -v '^- «Отличный вопрос!»' "$d/$AR/addenda-voice.md" > "$d/t" && mv "$d/t" "$d/$AR/addenda-voice.md"
 if "$d/tools/check-frozen.sh" --print "$d" >/dev/null 2>&1; then
   bad "--print emitted a baseline from trigger blocks that lost their probe item"
 else
@@ -654,6 +659,11 @@ d=$(fresh_copy)
 sed 's/"version": "[^"]*"/"version": "9.9.9"/' "$d/gemini-extension.json" > "$d/v" && mv "$d/v" "$d/gemini-extension.json"
 expect_version "one manifest out of step is caught" "version points disagree" "$d"
 
+# A reader who follows INSTALL is held at the release it names: one line left behind is one reader left behind.
+d=$(fresh_copy)
+sed 's/ru-text#v[0-9.]*/ru-text#v1.0.0/' "$d/INSTALL.en.md" > "$d/v" && mv "$d/v" "$d/INSTALL.en.md"
+expect_version "a pinned release left behind in INSTALL is caught" "INSTALL pins another release" "$d"
+
 # A pre-release is a version like any other. The v2.0.0-rc.1 bump caught the prose pattern
 # truncating the suffix — 2.0.0-rc.1 read as 2.0.0 — so a correct tree failed as an
 # eight-way disagreement. This copy pins the fix after the release strips the suffix from
@@ -668,6 +678,10 @@ sed 's/\*\*Version:\*\* [^ ]*/**Version:** 9.9.9-rc.1/' "$d/.claude/CLAUDE.md" >
 # it too — build-og.sh re-renders from this source. Leaving it behind would make this case
 # fail for a reason it is not about, and would model a bump nobody should perform.
 sed 's|class="ver">[0-9.]*<|class="ver">9.9<|' "$d/assets/og/og.html" > "$d/v" && mv "$d/v" "$d/assets/og/og.html"
+# The commands that pin a release move with it as well.
+for f in INSTALL.md INSTALL.en.md; do
+  sed -E 's/(ru-text#|--ref )v[0-9]+\.[0-9]+\.[0-9]+/\1v9.9.9-rc.1/' "$d/$f" > "$d/v" && mv "$d/v" "$d/$f"
+done
 if "$d/tools/check-version.sh" >/dev/null 2>&1; then
   ok "a pre-release version agreeing at every point passes"
 else
@@ -708,9 +722,14 @@ python3 - "$d/skills/ru-text/SKILL.md" <<'PY'
 import io, sys
 p = sys.argv[1]
 s = io.open(p, encoding='utf-8').read()
-s = s.replace('  Russian text quality. Triggers: ',
+old = '  Russian text quality on request. Triggers: '
+# An anchor that no longer matches turns the corruption into a no-op, and the case then fails
+# with a misleading «PASSED on corrupted input» — it did, when 3.0 reworded the description.
+# Refuse instead, naming the anchor.
+assert s.count(old) == 1, 'fixture anchor not found: ' + old
+s = s.replace(old,
               '  Russian text quality for typography, info-style, editorial, UX writing and\n'
-              '  business correspondence, plus AI-text cleanup. Triggers: ')
+              '  business correspondence, plus AI-text cleanup, on request. Triggers: ')
 io.open(p, 'w', encoding='utf-8').write(s)
 PY
 expect_version "Russian phrases pushed past the head are caught" "past character" "$d"
@@ -721,7 +740,9 @@ python3 - "$d/skills/ru-text/SKILL.md" <<'PY'
 import io, sys
 p = sys.argv[1]
 s = io.open(p, encoding='utf-8').read()
-s = s.replace('  причеши, ru-text.', '  причеши, ru-text. ' + ('padding words to overflow the budget ' * 3))
+old = 'скилл ru-text.'
+assert s.count(old) == 1, 'fixture anchor not found: ' + old
+s = s.replace(old, old + ' ' + ('padding words to overflow the budget ' * 3))
 io.open(p, 'w', encoding='utf-8').write(s)
 PY
 expect_version "a description over the budget is caught" "over our budget" "$d"
@@ -817,6 +838,16 @@ io.open(p, 'w', encoding='utf-8').write(
     s.replace(m.group(0), m.group(0).replace('\u00a0вызывай', '\u00a0\u00a0вызывай', 1), 1))
 PYEOF
 expect_dogfood "an install prompt that drifted between files is caught" "must quote it identically" "$d"
+
+# The three example requests, stated in four places. A request reworded in the Codex
+# `defaultPrompt` only, or in the portal card only, or an English translation that drifted,
+# must stop the gate; the untouched copy passing is the control (checked above).
+d=$(fresh_copy); sed 's/"Оцени текст от 0 до 10"/"Оцени текст по шкале"/' "$d/.codex-plugin/plugin.json" > "$d/t" && mv "$d/t" "$d/.codex-plugin/plugin.json"
+expect_dogfood "an example request reworded in the Codex defaultPrompt only is caught" "README.md vs .codex-plugin/plugin.json defaultPrompt" "$d"
+d=$(fresh_copy); sed 's/«Прогони ru-text по этому письму»/«Прогони ru-text по письму»/' "$d/docs/directory-card.md" > "$d/t" && mv "$d/t" "$d/docs/directory-card.md"
+expect_dogfood "an example request reworded in the portal card only is caught" "docs/directory-card.md (RU) vs README.md" "$d"
+d=$(fresh_copy); sed 's/("score this text from 0 to 10")/("rate this text")/' "$d/docs/directory-card.md" > "$d/t" && mv "$d/t" "$d/docs/directory-card.md"
+expect_dogfood "an English translation that drifted between README.en.md and the card is caught" "English translations" "$d"
 
 # The two install guides, which nothing compared. `62a164f` corrected «re-running the command
 # updates it» in INSTALL.md and not in INSTALL.en.md, and the English half carried the
@@ -929,6 +960,18 @@ printf 'The catalogue holds 92 entries.\n' > "$d/CONTRIBUTING.md"
 ( cd "$d" && git add -A ) >/dev/null 2>&1
 expect_dogfood "an unregistered claim is caught" "no claim is registered" "$d"
 
+# The same digits as the tail of a decimal are not a claim: a contrast ratio «2.92:1» sits in
+# the published palette notes. Without this control the guard above could be widened to
+# anything and still stay red on its own case.
+d=$(fresh_copy)
+printf 'The contrast is 2.92:1 on the dark ground.\n' > "$d/CONTRIBUTING.md"
+( cd "$d" && git add -A ) >/dev/null 2>&1
+if out=$(cd "$d" && ./tools/check-dogfood.sh 2>&1); then
+  ok "a count's digits inside a decimal are not an unregistered claim"
+else
+  bad "check-dogfood read «2.92:1» as a claim about the catalogue"; printf '%s\n' "$out" | sed 's/^/        /'
+fi
+
 # The corpus itself moving, with every claim left at the old number.
 d=$(fresh_copy)
 python3 - "$d/skills/ru-text/references/info-style.md" <<'PY'
@@ -947,7 +990,7 @@ expect_dogfood "the corpus growing past its claims is caught" "and these do not"
 # contradiction. Three mutations: the corpus moving, one claim left behind, and a statement
 # nobody registered.
 d=$(fresh_copy)
-python3 - "$d/skills/ru-text/references/addenda.md" <<'PYEOF'
+python3 - "$d/skills/ru-text/references/addenda-marks.md" <<'PYEOF'
 import io, sys
 p = sys.argv[1]
 s = io.open(p, encoding='utf-8').read()
@@ -986,9 +1029,9 @@ expect_dogfood "a stale count left inside a claimant README is caught" "no claim
 # Every claim row, one at a time. Mutating all six at once proves nothing: a checker holding
 # one row would still fail. A reviewer showed the list could be cut from six rows to two and
 # the fixtures stayed green — four of the six sites were pinned by nothing.
-for claim in '17 признаков машинного текста (нейрослоп)|17 признаков письма машины (нейрослоп)' \
+for claim in 'находит 17 признаков ИИ-текста|находит 17 признаков письма машины' \
              'Всего таких признаков 17|Всего таких признаков ровно столько' \
-             '17 признаков машинного текста с|17 признаков письма машины с' \
+             '17 признаков ИИ-текста с|17 признаков письма машины с' \
              'seventeen tells of machine-written text|seventeen marks of machine-written text' \
              'There are seventeen such tells in all|There are seventeen such items in all' \
              'seventeen tells of machine writing, with|seventeen tells of machine prose, with'; do
@@ -1207,6 +1250,35 @@ d=$(fresh_copy)
 printf '\n# seventeen tells are described here\n' >> "$d/skills/ru-text/agents/openai.yaml"
 expect_dogfood "an unregistered count in a YAML file is caught" "no claim is registered" "$d"
 
+# The index and the size of a reference file (3.0).
+d=$(fresh_copy)
+perl -i -pe 's{^\| AD-7, AD-8, }{| AD-8, }' "$d/skills/ru-text/references/addenda.md"
+expect_dogfood "a rule the index does not lead to is caught" "AD-7: the index sends to nowhere" "$d"
+
+d=$(fresh_copy)
+perl -i -pe 's{^\| AD-7, AD-8, }{| AD-7, AD-12, AD-8, }' "$d/skills/ru-text/references/addenda.md"
+expect_dogfood "a rule the index leads to twice is caught" "AD-12: the index sends to" "$d"
+
+d=$(fresh_copy)
+grep -v '| AD-3 |$' "$d/skills/ru-text/references/addenda.md" > "$d/t" && mv "$d/t" "$d/skills/ru-text/references/addenda.md"
+expect_dogfood "a rule with no sign in the index is caught" "AD-3: no sign of it" "$d"
+
+d=$(fresh_copy)
+grep -v 'AD-13 |' "$d/skills/ru-text/references/addenda.md" | grep -v '^| AD-13 |' > "$d/t" && mv "$d/t" "$d/skills/ru-text/references/addenda.md"
+expect_dogfood "a rule that lost both its signs is caught" "AD-13: no sign of it" "$d"
+
+d=$(fresh_copy)
+awk '/^## AD-3\./ { print; skip = 1; next } /^## / { skip = 0 } !skip { print }' "$d/skills/ru-text/references/addenda-substance.md" > "$d/t" && mv "$d/t" "$d/skills/ru-text/references/addenda-substance.md"
+expect_dogfood "a rule reduced to its heading is caught" "AD-3: addenda-substance.md holds its heading" "$d"
+
+d=$(fresh_copy)
+awk 'BEGIN { for (i = 0; i < 801; i++) print "" }' >> "$d/skills/ru-text/references/anti-patterns.md"
+expect_dogfood "a reference file past 800 lines is caught" "the limit is 40000 and 800" "$d"
+
+d=$(fresh_copy)
+awk 'BEGIN { for (i = 0; i < 700; i++) print "Строка, которая нужна только для объёма файла в этом случае." }' >> "$d/skills/ru-text/references/anti-patterns.md"
+expect_dogfood "a reference file past 40000 bytes is caught" "the limit is 40000 and 800" "$d"
+
 # Past twenty the checker refuses instead of demanding «двадцать один признаков», which is
 # ungrammatical — in the repository whose subject is grammar.
 d=$(fresh_copy)
@@ -1291,6 +1363,11 @@ io.open(p, 'w', encoding='utf-8').write(s.replace(old, '## Anti-Patterns: Top 29
 PYEOF
 expect_dogfood "a template heading that miscounts its own section is caught" "does not head its section" "$d"
 
+# The size of a full check moves with every rule, and the READMEs state it.
+d=$(fresh_copy)
+printf '%09000d' 0 >> "$d/skills/ru-text/references/typography.md"
+expect_dogfood "a full check that has grown past what the README says is caught" "says the full check reads" "$d"
+
 # The Russian half of the Notion README was held by nothing: «сверяет с обеими половинами»
 # was true of the code and false of the cases.
 d=$(fresh_copy)
@@ -1331,11 +1408,11 @@ import io, sys
 p = sys.argv[1]
 s = io.open(p, encoding='utf-8').read()
 import re
-m = re.findall(r'^- (\d+) typography rules \(always applied\)', s, re.M)
+m = re.findall(r'^- (\d+) typography rules \(applied every time the skill runs\)', s, re.M)
 assert len(m) == 1, 'anchor moved; fix the fixture'
-old = '- %s typography rules (always applied)' % m[0]
+old = '- %s typography rules (applied every time the skill runs)' % m[0]
 io.open(p, 'w', encoding='utf-8').write(
-    s.replace(old, '- %s\n\ntypography rules (always applied)' % m[0]))
+    s.replace(old, '- %s\n\ntypography rules (applied every time the skill runs)' % m[0]))
 PYEOF
 expect_dogfood "a Notion claim reassembled across a paragraph break is not counted as present" \
   "does not say" "$d"
@@ -1719,7 +1796,7 @@ python3 - "$d/README.md" <<'PYEOF'
 import io, sys
 p = sys.argv[1]
 s = io.open(p, encoding='utf-8').read()
-s = s.replace('машинного текста', 'машинного~текста', 1)
+s = s.replace('русского текста', 'русского~текста', 1)
 io.open(p, 'w', encoding='utf-8').write(s)
 PYEOF
 expect_typo "a literal tilde standing in for a non-breaking space is caught" "literal ~" "$d"
@@ -1772,9 +1849,24 @@ else
   (cd "$d" && ./tools/check-assets.sh 2>&1) | sed 's/^/        /'
 fi
 
+# 0. A worktree inside the checkout (.claude/worktrees/<task>) is another checkout: its own
+# gates answer for its images. 25.12.2026: one stopped the push of a clean main. The .git
+# entry is what tells it apart, so the same folder is checked without it first.
+d=$(fresh_copy)
+mkdir -p "$d/.claude/worktrees/task/.claude-plugin"
+printf '{"icon": "./assets/absent.png"}\n' > "$d/.claude/worktrees/task/.claude-plugin/plugin.json"
+expect_assets "a manifest in a nested folder that is not a checkout is still read" "missing file" "$d"
+printf 'gitdir: elsewhere\n' > "$d/.claude/worktrees/task/.git"
+if out=$(cd "$d" && ./tools/check-assets.sh 2>&1); then
+  ok "a worktree inside the checkout is left to its own gates"
+else
+  bad "a worktree inside the checkout is read as part of this one"
+  printf '%s\n' "$out" | sed 's/^/        /'
+fi
+
 # 1. Not square. One pixel column is enough; the portal measures, it does not eyeball.
 d=$(fresh_copy)
-python3 - "$d/logo-round.png" <<'PY'
+python3 - "$d/assets/brand/icon-512.png" <<'PY'
 import struct, sys, zlib
 # Rewrite the IHDR width, and its CRC with it, without decoding the image: this keeps the
 # case about squareness rather than about whatever an encoder would change on a round-trip.
@@ -1787,15 +1879,34 @@ open(p, 'wb').write(bytes(b))
 PY
 expect_assets "an image that is one pixel off square is caught" "not square" "$d"
 
+# 1b. The icon by convention is in no manifest, so it gets its own cases: not square, and not
+# the same bytes as the brand icon it is meant to copy.
+d=$(fresh_copy)
+# Standard library only: the CI runner's python3 has no Pillow, and a case that imports it
+# leaves the icon untouched there and reddens for the wrong reason. check-assets reads the
+# size from IHDR, so a header-only PNG is enough.
+python3 -I -c '
+import struct, sys
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII", 13, b"IHDR", 100, 200) + b"\x08\x02\x00\x00\x00" + b"\0" * 4)' > "$d/assets/icon.png"
+expect_assets "assets/icon.png that is not square is caught, and named" "not square (100x200): assets/icon.png" "$d"
+
+d=$(fresh_copy)
+python3 -I -c '
+import sys
+sys.stdout.buffer.write(open(sys.argv[1], "rb").read() + b"\0")' "$d/assets/icon.png" > "$d/t" && mv "$d/t" "$d/assets/icon.png"
+expect_assets "assets/icon.png that drifted from the brand icon is caught" "differs from assets/brand/icon-512.png" "$d"
+
 # 2. A reference to a file that is not there. This is the silent one: awesome-codex-plugins
 # fetches the icon, fails, and publishes the listing without it \u2014 no error anywhere.
 d=$(fresh_copy)
-mv "$d/assets/icon.png" "$d/assets/icon-renamed.png"
+mv "$d/assets/brand/icon-512.png" "$d/assets/brand/icon-renamed.png"
 expect_assets "a manifest pointing at a file that is not there is caught" "missing file" "$d"
 
 # 3. Over the 50 KB icon ceiling that awesome-codex-plugins enforces in its own CI.
 d=$(fresh_copy)
-cp "$d/logo-round.png" "$d/assets/icon.png"
+python3 -I -c '
+import sys
+sys.stdout.buffer.write(open(sys.argv[1], "rb").read() + b"\0" * 60000)' "$d/assets/brand/icon-512.png" > "$d/t" && mv "$d/t" "$d/assets/brand/icon-512.png"
 expect_assets "an icon over the 50 KB ceiling is caught" "icon over" "$d"
 
 # The base a relative path resolves from differs by vendor, and the first version of the
@@ -1803,7 +1914,7 @@ expect_assets "an icon over the 50 KB ceiling is caught" "icon over" "$d"
 # own bundle resolved them fine. This pins that the Cursor manifest's `../` form is still
 # understood: break the file it reaches, and the checker must say so.
 d=$(fresh_copy)
-python3 - "$d/logo-round.png" <<'PY'
+python3 - "$d/assets/brand/icon-512.png" <<'PY'
 import struct, sys, zlib
 p = sys.argv[1]
 b = bytearray(open(p, 'rb').read())
@@ -1916,7 +2027,7 @@ import io, sys
 p = sys.argv[1]
 s = io.open(p, encoding='utf-8').read()
 io.open(p, 'w', encoding='utf-8').write(
-    s.replace('width: 58px; height: 2px', 'width: 60px; height: 2px', 1))
+    s.replace('width: 64px; height: 2px', 'width: 60px; height: 2px', 1))
 PYEOF
   out=$(cd "$d" && ./tools/build-og.sh --check 2>&1) && st=0 || st=$?
   if [ "$st" -eq 0 ]; then
@@ -1928,15 +2039,45 @@ PYEOF
     printf '%s\n' "$out" | sed 's/^/        /'
   fi
 
+  # The mark is taken from its files, never drawn in the page: three guards, a red case each.
   d=$(fresh_copy)
-  mv "$d/assets/mark.png" "$d/assets/mark-hidden.png"
+  sed 's|znak-inversiya\.svg|znak-netu.svg|' "$d/assets/og/og.html" > "$d/t" && mv "$d/t" "$d/assets/og/og.html"
   out=$(cd "$d" && ./tools/build-og.sh 2>&1) && st=0 || st=$?
   if [ "$st" -eq 0 ]; then
-    bad "build-og rendered a card with its mark missing"
-  elif printf '%s' "$out" | grep -q 'assets/mark.png'; then
-    ok "a missing input is named, not silently drawn around"
+    bad "build-og rendered a card whose mark file is not there"
+  elif printf '%s' "$out" | grep -q 'znak-netu.svg'; then
+    ok "a missing mark file is named, not silently drawn around"
   else
-    bad "build-og failed on a missing mark, but did not name the file"
+    bad "build-og failed on a missing mark file, but did not name it"
+  fi
+
+  d=$(fresh_copy)
+  python3 - "$d/assets/og/og.html" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+# anchor on the mark's own rule: «margin-top: 24px;» (the rule line) also contains «top: 24px;»
+assert 'position: relative; top: 24px;' in s
+open(p, 'w', encoding='utf-8').write(s.replace('position: relative; top: 24px;', 'position: relative; top: 24px; visibility: hidden;', 1))
+PYEOF
+  out=$(cd "$d" && ./tools/build-og.sh 2>&1) && st=0 || st=$?
+  if [ "$st" -eq 0 ]; then
+    bad "build-og rendered a card with its mark hidden"
+  elif printf '%s' "$out" | grep -q 'the mark is not on the'; then
+    ok "a hidden mark is caught on the pixels"
+  else
+    bad "build-og failed on a hidden mark, but not on the pixel check"
+  fi
+
+  d=$(fresh_copy)
+  sed 's|</body>|<svg><path d="M0 0H1V1H0Z"/></svg></body>|' "$d/assets/og/og.html" > "$d/t" && mv "$d/t" "$d/assets/og/og.html"
+  out=$(cd "$d" && ./tools/build-og.sh 2>&1) && st=0 || st=$?
+  if [ "$st" -eq 0 ]; then
+    bad "build-og accepted a drawn path in the source"
+  elif printf '%s' "$out" | grep -q 'draws a path'; then
+    ok "a mark redrawn in the source is refused"
+  else
+    bad "build-og failed on a drawn path, but not for that reason"
   fi
 fi
 
@@ -2059,6 +2200,539 @@ else
 fi
 
 rm -rf "$PB"
+
+# ── check-install.sh ──────────────────────────────────────────────────────────
+# The INSTALL tables against install-paths.tsv. Every arm has a red case (the two guards on the
+# TSV itself included), and each reading rule
+# that a loosening would turn permissive has a case that goes the other way: the NBSP in a label,
+# the « (» after a platform's name, the word boundary after yes and no. Green cases pin the scope:
+# a table about something else, a platform with its own installer saying no, a path-shaped
+# qualifier that no TSV row can hold, CRLF line endings. Row fixtures go INSIDE an existing table:
+# a line appended after the last table is the header of a new one.
+printf 'selftest: check-install.sh\n'
+install_case() { # install_case <name> <PASS|FAIL> <dir> [needle]
+  out=$("$3/tools/check-install.sh" "$3" 2>&1) && st=0 || st=$?
+  if [ "$2" = PASS ]; then
+    [ "$st" -eq 0 ] && ok "$1" || { bad "$1 — check-install FAILED"; printf '%s\n' "$out" | sed 's/^/        /'; }
+  elif [ "$st" -eq 0 ]; then
+    bad "$1 — check-install PASSED on corrupted input"
+  elif printf '%s' "$out" | grep -qF "$4"; then
+    ok "$1"
+  else
+    bad "$1 — failed, but not for the stated reason (wanted: $4)"
+    printf '%s\n' "$out" | sed 's/^/        /'
+  fi
+}
+# after_line <file> <fixed string of a whole line> <text> — insert <text> as the next line
+after_line() {
+  awk -v at="$2" -v add="$3" '{ print } $0 == at { print add }' "$1" > "$1.t" && mv "$1.t" "$1"
+}
+EN_LAST='| Cline | `.cline/skills/`, `.clinerules/skills/`, `.claude/skills/` | project |'
+d=$(fresh_copy)
+install_case "an untouched copy passes check-install" PASS "$d"
+d=$(fresh_copy); sed 's|^\(Cline	user	\)~/.cline/skills	|\1~/.cline/skillz	|' "$d/tools/install-paths.tsv" > "$d/t" && mv "$d/t" "$d/tools/install-paths.tsv"
+install_case "a path changed in the TSV and not in the tables is refused" FAIL "$d" 'Cline: `~/.cline/skillz/` is in install-paths.tsv and on no table row of Cline'
+d=$(fresh_copy); sed 's#^| Cline | `~/.cline/skills/` |#| Cline | `~/.clin/skills/` |#' "$d/INSTALL.en.md" > "$d/t" && mv "$d/t" "$d/INSTALL.en.md"
+install_case "a path changed in one language only is refused, in that file" FAIL "$d" 'INSTALL.en.md:92: Cline: `~/.clin/skills/` is not a path of Cline'
+d=$(fresh_copy); grep -v '^Google Antigravity	user	~/\.agents/skills	' "$d/tools/install-paths.tsv" > "$d/t" && mv "$d/t" "$d/tools/install-paths.tsv"
+install_case "a yes in the common table that the TSV does not back is refused" FAIL "$d" 'Google Antigravity: the table says it reads `~/.agents/skills/`'
+d=$(fresh_copy); sed 's#^| Codex CLI | да | да |#| Codex CLI | нет | да |#' "$d/INSTALL.md" > "$d/t" && mv "$d/t" "$d/INSTALL.md"
+install_case "a no in the common table that the TSV contradicts is refused" FAIL "$d" 'Codex CLI: the table says it does not read `~/.agents/skills/`'
+d=$(fresh_copy); grep -v '^| Cursor | yes | yes |' "$d/INSTALL.en.md" > "$d/t" && mv "$d/t" "$d/INSTALL.en.md"
+install_case "a platform dropped from the common table is refused" FAIL "$d" 'Cursor: install-paths.tsv says it reads `~/.agents/skills/`'
+d=$(fresh_copy); printf 'Zed\tuser\t~/.zed/skills\thttps://example.invalid/skills\t2026-12-09\n' >> "$d/tools/install-paths.tsv"
+install_case "a platform added to the TSV and to no table is refused" FAIL "$d" 'Zed: `~/.zed/skills/` is in install-paths.tsv and on no table row of Zed'
+d=$(fresh_copy); after_line "$d/INSTALL.en.md" "$EN_LAST" '| Zed | `~/.zed/skills/` | user |'
+install_case "a row naming a platform the TSV does not know is refused" FAIL "$d" 'INSTALL.en.md:94: «Zed» names `~/.zed/skills/`'
+d=$(fresh_copy); after_line "$d/INSTALL.en.md" "$EN_LAST" '| Cursor2 | `~/.cursor/skills/` | user |'
+install_case "a label that only starts with a platform's name is not that platform" FAIL "$d" '«Cursor2» names `~/.cursor/skills/`'
+d=$(fresh_copy); after_line "$d/INSTALL.en.md" '| Google Antigravity | yes | yes |' '| Clien | no | no |'
+install_case "a common-table row naming no platform is refused" FAIL "$d" 'INSTALL.en.md:28: the common table names «Clien»'
+d=$(fresh_copy); sed 's#^| Codex CLI | yes | yes |#| Codex CLI | maybe | yes |#' "$d/INSTALL.en.md" > "$d/t" && mv "$d/t" "$d/INSTALL.en.md"
+install_case "a common-table cell that is neither yes nor no is refused" FAIL "$d" 'Codex CLI: the `~/.agents/skills/` cell «maybe» is neither yes nor no'
+d=$(fresh_copy); sed 's#^| Google Antigravity | yes | yes |#| Google Antigravity | nothing documented | yes |#' "$d/INSTALL.en.md" > "$d/t" && mv "$d/t" "$d/INSTALL.en.md"
+install_case "a cell that only starts with «no» is not a no" FAIL "$d" 'Google Antigravity: the `~/.agents/skills/` cell «nothing documented» is neither yes nor no'
+d=$(fresh_copy); sed 's#yes, in a trusted project |#yes, in a trusted project; also `~/.junie/agent/skills/` |#' "$d/INSTALL.en.md" > "$d/t" && mv "$d/t" "$d/INSTALL.en.md"
+install_case "a path in a common-table row is held to its platform too" FAIL "$d" 'INSTALL.en.md:26: JetBrains Junie: `~/.junie/agent/skills/` is not a path of JetBrains Junie'
+d=$(fresh_copy); after_line "$d/INSTALL.en.md" "$EN_LAST" '| Codex CLI | `~/.agents/skills/`, `~/.codex/skills/` | user |'
+install_case "a row naming a common directory is still a row, not a header" FAIL "$d" 'INSTALL.en.md:94: Codex CLI: `~/.codex/skills/` is not a path of Codex CLI'
+d=$(fresh_copy); after_line "$d/INSTALL.en.md" "$EN_LAST" '| Codex CLI | `~/.codex/skills` | user |'
+install_case "a path written without its trailing slash is still a path" FAIL "$d" 'Codex CLI: `~/.codex/skills` is not a path of Codex CLI'
+d=$(fresh_copy); sed 's#^| Platform | Reads `~/.agents/skills/` | Reads `.agents/skills/` |#| Platform | Reads `~/.agents/skills/` | Reads the project directory |#' "$d/INSTALL.en.md" > "$d/t" && mv "$d/t" "$d/INSTALL.en.md"
+install_case "a header naming one common directory but not both is refused" FAIL "$d" 'INSTALL.en.md:20: a table header names one of'
+d=$(fresh_copy); awk 'NR < 20 || NR > 27' "$d/INSTALL.md" > "$d/t" && mv "$d/t" "$d/INSTALL.md"
+install_case "a file without the common table is refused" FAIL "$d" 'INSTALL.md: no common table'
+d=$(fresh_copy); mv "$d/INSTALL.en.md" "$d/gone.md"
+install_case "a missing INSTALL file is refused" FAIL "$d" 'INSTALL.en.md is missing'
+d=$(fresh_copy); sed "s#^| Windsurf (now Devin Desktop) | yes | yes |#| Windsurf$(printf '\302\240')(now Devin Desktop) | yes | yes |#" "$d/INSTALL.en.md" > "$d/t" && mv "$d/t" "$d/INSTALL.en.md"
+install_case "a no-break space between a platform's name and « (» is a space" PASS "$d"
+d=$(fresh_copy); after_line "$d/INSTALL.md" '| Google Antigravity | да | да |' '| Claude Code | нет | нет |'
+install_case "a platform with its own installer may say no in the common table" PASS "$d"
+d=$(fresh_copy); sed 's#^\(| Continue.dev | .* | project\) |#\1; the CLI also reads `$CONTINUE_HOME/skills/` |#' "$d/INSTALL.en.md" > "$d/t" && mv "$d/t" "$d/INSTALL.en.md"
+install_case "a path-shaped qualifier no TSV row can hold is not a path" PASS "$d"
+d=$(fresh_copy); awk '{ printf "%s\r\n", $0 }' "$d/INSTALL.md" > "$d/t" && mv "$d/t" "$d/INSTALL.md"
+install_case "CRLF line endings read like LF" PASS "$d"
+d=$(fresh_copy); after_line "$d/INSTALL.en.md" "$EN_LAST" '| Codex CLI | `$HOME/.codex/skills/` | user |'
+install_case "a path spelled with \$HOME/ is read as ~/" FAIL "$d" 'Codex CLI: `$HOME/.codex/skills/` is not a path of Codex CLI'
+d=$(fresh_copy); after_line "$d/INSTALL.en.md" "$EN_LAST" '| Codex CLI | `~/.codex/skills/ru-text/` | user |'
+install_case "a wrong path with the skill's own folder after it is still refused" FAIL "$d" 'Codex CLI: `~/.codex/skills/ru-text/` is not a path of Codex CLI'
+d=$(fresh_copy); after_line "$d/INSTALL.en.md" "$EN_LAST" '| Codex CLI | `$HOME/.agents/skills/ru-text/` | user |'
+install_case "a true path in either spelling, with the skill folder, passes" PASS "$d"
+d=$(fresh_copy); grep -v '^| Cursor | yes | yes |' "$d/INSTALL.en.md" > "$d/t"
+after_line "$d/t" "$EN_LAST" '| Cursor | `~/.agents/skills/`, `.agents/skills/` | user and project |'; mv "$d/t" "$d/INSTALL.en.md"
+install_case "a platform moved out of the common table into a row is still missing from it" FAIL "$d" 'Cursor: install-paths.tsv says it reads `~/.agents/skills/`, the common table does not say yes'
+d=$(fresh_copy); after_line "$d/INSTALL.en.md" "$EN_LAST" '| Codex CLI | `${HOME}/.codex/skills/` | user |'
+install_case "a path spelled with \${HOME}/ is read as ~/" FAIL "$d" 'Codex CLI: `${HOME}/.codex/skills/` is not a path of Codex CLI'
+d=$(fresh_copy); after_line "$d/INSTALL.en.md" "$EN_LAST" '| Codex CLI | `"$HOME/.codex/skills"` | user |'
+install_case "a quoted path is read without its quotes" FAIL "$d" 'Codex CLI: `"$HOME/.codex/skills"` is not a path of Codex CLI'
+d=$(fresh_copy); sed 's#^| Cline | `~/.cline/skills/` |#| Cline | `./.cline/skills/` |#' "$d/INSTALL.en.md" > "$d/t" && mv "$d/t" "$d/INSTALL.en.md"
+install_case "a leading ./ does not change a path" FAIL "$d" 'Cline: `~/.cline/skills/` is in install-paths.tsv and on no table row of Cline'
+d=$(fresh_copy); after_line "$d/INSTALL.en.md" "$EN_LAST" '| Cline | `./.cline/skills/` | project, spelled with ./ |'
+install_case "a leading ./ before a true path passes" PASS "$d"
+d=$(fresh_copy); printf '\n| File | What |\n|---|---|\n| `.claude/skills/ru-text` | the link the skills CLI makes |\n' >> "$d/INSTALL.en.md"
+install_case "a file under a skills folder, in a table about something else, is not an install path" PASS "$d"
+d=$(fresh_copy); mv "$d/tools/install-paths.tsv" "$d/gone.tsv"
+install_case "a missing TSV is refused" FAIL "$d" 'install-paths.tsv is missing'
+d=$(fresh_copy); awk -F'\t' '/^#/ || $1 == "platform" || $3 == "-"' "$d/tools/install-paths.tsv" > "$d/t" && mv "$d/t" "$d/tools/install-paths.tsv"
+install_case "a TSV with no path rows is refused" FAIL "$d" 'has no path rows'
+d=$(fresh_copy); printf '\n| Column | Value |\n|---|---|\n| Mode | `on request` |\n' >> "$d/INSTALL.md"
+install_case "a table about something else is out of scope" PASS "$d"
+
+# ── check-neutral.sh ──────────────────────────────────────────────────────────
+printf 'selftest: check-neutral.sh\n'
+neutral_case() { # neutral_case <name> <PASS|FAIL> <dir> [needle]
+  out=$(cd "$3" && git add -A >/dev/null 2>&1; ./tools/check-neutral.sh 2>&1) && st=0 || st=$?
+  if [ "$2" = PASS ]; then
+    [ "$st" -eq 0 ] && ok "$1" || { bad "$1 — check-neutral FAILED"; printf '%s\n' "$out" | sed 's/^/        /'; }
+  elif [ "$st" -eq 0 ]; then
+    bad "$1 — check-neutral PASSED on corrupted input"
+  elif printf '%s' "$out" | grep -qF "$4"; then
+    ok "$1"
+  else
+    bad "$1 — failed, but not for the stated reason (wanted: $4)"
+  fi
+}
+d=$(fresh_copy)
+neutral_case "an untouched copy passes check-neutral" PASS "$d"
+d=$(fresh_copy); printf '\nAsk Claude to rewrite the paragraph.\n' >> "$d/skills/ru-text/SKILL.md"
+neutral_case "«Claude» as the model in a skill is refused" FAIL "$d" "skills/ru-text/SKILL.md"
+d=$(fresh_copy); printf '\nIf ChatGPT is the host, stop here.\n' >> "$d/skills/ru-text/references/addenda.md"
+neutral_case "another vendor's name in a reference is refused too" FAIL "$d" "references/addenda.md"
+d=$(fresh_copy); printf '\nIn Claude\nCode the folder is fixed.\n' >> "$d/skills/ru-text/SKILL.md"
+neutral_case "a product name broken across a line still passes" PASS "$d"
+d=$(fresh_copy); printf '\nThis is ClaudeLike text.\n' >> "$d/skills/ru-text/SKILL.md"
+neutral_case "a longer word containing a vendor name is not a finding" PASS "$d"
+
+# ── check-listing.sh, default mode ────────────────────────────────────────────
+printf 'selftest: check-listing.sh\n'
+# listing_case <name> <PASS|FAIL> <dir> [needle] — runs the copy's own checker.
+listing_case() {
+  lname=$1; lwant=$2; ldir=$3; lneedle=${4:-}
+  lout=$(cd "$ldir" && git add -A >/dev/null 2>&1; ./tools/check-listing.sh 2>&1) && lst=0 || lst=$?
+  if [ "$lwant" = PASS ]; then
+    [ "$lst" -eq 0 ] && ok "$lname" || { bad "$lname — check-listing FAILED"; printf '%s\n' "$lout" | sed 's/^/        /'; }
+  elif [ "$lst" -eq 0 ]; then
+    bad "$lname — check-listing PASSED on corrupted input"
+  elif printf '%s' "$lout" | grep -qF "$lneedle"; then
+    ok "$lname"
+  else
+    bad "$lname — failed, but not for the stated reason (wanted: $lneedle)"
+    printf '%s\n' "$lout" | sed 's/^/        /'
+  fi
+}
+d=$(fresh_copy)
+listing_case "an untouched copy passes check-listing" PASS "$d"
+# item 1
+d=$(fresh_copy); sed 's/"version": "[^"]*"/"version": "0.0.1"/' "$d/.cursor-plugin/plugin.json" > "$d/t" && mv "$d/t" "$d/.cursor-plugin/plugin.json"
+listing_case "one manifest on another version is refused (item 1)" FAIL "$d" "item 1 —"
+# item 4: the escape is built at run time, so this file carries no escape of its own
+d=$(fresh_copy); esc=$(printf '\\%s' 'U0001F4DD')
+{ sed -n 1,2p "$d/skills/ru-text/SKILL.md"; printf 'emoji: "%s"\n' "$esc"; sed -n '3,$p' "$d/skills/ru-text/SKILL.md"; } > "$d/t" && mv "$d/t" "$d/skills/ru-text/SKILL.md"
+listing_case "a unicode escape in skill frontmatter is refused (item 4)" FAIL "$d" "item 4 —"
+d=$(fresh_copy); { printf '\n'; cat "$d/skills/ru-text/SKILL.md"; } > "$d/t" && mv "$d/t" "$d/skills/ru-text/SKILL.md"
+listing_case "a SKILL.md whose line 1 is not --- is refused (item 4)" FAIL "$d" "line 1 is not ---"
+# item 5 (ru-text is cross-platform; ru-check and ru-score are the declared Claude-Code-only pair)
+d=$(fresh_copy); sed '2a\
+paths: "**/*.md"' "$d/skills/ru-text/SKILL.md" > "$d/t" && mv "$d/t" "$d/skills/ru-text/SKILL.md"
+listing_case "a frontmatter key outside the six in ru-text is refused (item 5)" FAIL "$d" "key outside the six: paths"
+d=$(fresh_copy); sed '2a\
+allowed-tools: Read, Grep' "$d/skills/ru-text/SKILL.md" > "$d/t" && mv "$d/t" "$d/skills/ru-text/SKILL.md"
+listing_case "a comma-separated allowed-tools is refused (item 5)" FAIL "$d" "allowed-tools must be a space-separated string"
+d=$(fresh_copy); sed 's/^    emoji:.*/    version: 1.0/' "$d/skills/ru-text/SKILL.md" > "$d/t" && mv "$d/t" "$d/skills/ru-text/SKILL.md"
+listing_case "an unquoted number under metadata is refused (item 5)" FAIL "$d" "metadata value must be a quoted string"
+d=$(fresh_copy); sed 's/^    emoji:.*/    always: true/' "$d/skills/ru-text/SKILL.md" > "$d/t" && mv "$d/t" "$d/skills/ru-text/SKILL.md"
+listing_case "an unquoted boolean under metadata is refused (item 5)" FAIL "$d" "metadata value must be a quoted string"
+# item 6
+d=$(fresh_copy); sed 's/^name: ru-text$/name: ru_text/' "$d/skills/ru-text/SKILL.md" > "$d/t" && mv "$d/t" "$d/skills/ru-text/SKILL.md"
+listing_case "a skill name that is not kebab-case and not the folder is refused (item 6)" FAIL "$d" "item 6 —"
+# item 7
+d=$(fresh_copy); grep -v '"developerName"' "$d/.codex-plugin/plugin.json" > "$d/t" && mv "$d/t" "$d/.codex-plugin/plugin.json"
+listing_case "a Codex manifest without developerName is refused (item 7)" FAIL "$d" "interface.developerName missing"
+# item 7, the publication block: each limit of submission.md has a red case and the boundary a green one.
+# pub_edit <dir> <python statement over P, the publication object; X is the com.openai object>
+pub_edit() {
+  python3 -I - "$1/.codex-plugin/plugin.json" "$2" <<'PY'
+import json, sys
+f, stmt = sys.argv[1], sys.argv[2]
+j = json.load(open(f, encoding="utf-8"))
+X = j["extensions"]["com.openai"]; P = X["publication"]
+exec(stmt)
+open(f, "w", encoding="utf-8").write(json.dumps(j, ensure_ascii=False, indent=2) + "\n")
+PY
+}
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["subtitle"] = "я" * 31'
+listing_case "a translated subtitle of 31 characters is refused (item 7)" FAIL "$d" "translations.ru-RU.subtitle must be one line of 1..30 characters (31)"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["subtitle"] = "я" * 30'
+listing_case "a translated subtitle of exactly 30 characters passes (item 7)" PASS "$d"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["subtitle"] = "Вычитка\nтекста"'
+listing_case "a translated subtitle on two lines is refused (item 7)" FAIL "$d" "translations.ru-RU.subtitle must be one line"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["description"] = "я" * 4001'
+listing_case "a translated description of 4001 characters is refused (item 7)" FAIL "$d" "translations.ru-RU.description must be 1..4000 characters"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["description"] += "\tконец"'
+listing_case "a tab in a translated description is refused (item 7)" FAIL "$d" "translations.ru-RU.description must be 1..4000 characters"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["russian"] = P["translations"].pop("ru-RU")'
+listing_case "a translation keyed by something that is not a locale is refused (item 7)" FAIL "$d" "key 'russian' is not a locale"
+d=$(fresh_copy); pub_edit "$d" 'P["release_notes"] = ""'
+listing_case "empty release notes, which clear the saved ones, are refused (item 7)" FAIL "$d" "publication.release_notes must be non-empty"
+d=$(fresh_copy); pub_edit "$d" 'X["publication"] = "notes"'
+listing_case "a publication that is not an object is refused (item 7)" FAIL "$d" "extensions.com.openai.publication is not an object"
+d=$(fresh_copy); pub_edit "$d" 'P["release_notes"] += "\x07"'
+listing_case "a control character in the release notes is refused (item 7)" FAIL "$d" "publication.release_notes must be non-empty text without control characters"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"] = ["ru-RU"]'
+listing_case "translations given as a list are refused, not crashed on (item 7)" FAIL "$d" "publication.translations is not an object"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"] = "Вычитка"'
+listing_case "a translation that is not an object is refused (item 7)" FAIL "$d" "publication.translations.ru-RU is not an object"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["subtitle"] = ""'
+listing_case "an empty translated subtitle is refused (item 7)" FAIL "$d" "translations.ru-RU.subtitle must be one line of 1..30 characters (0)"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["subtitle"] = "Вычитка\x0bтекста"'
+listing_case "a control character in a translated subtitle is refused (item 7)" FAIL "$d" "translations.ru-RU.subtitle must be one line"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["subtitle"] = "Вычитка\u2028текста"'
+listing_case "a Unicode line separator in a translated subtitle is refused (item 7)" FAIL "$d" "translations.ru-RU.subtitle must be one line"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["subtitle"] = "Вычитка текста"'
+listing_case "a paragraph separator in a translated subtitle is refused (item 7)" FAIL "$d" "translations.ru-RU.subtitle must be one line"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["subtitle"] = "Вычитка\x85текста"'
+listing_case "a NEL in a translated subtitle is refused (item 7)" FAIL "$d" "translations.ru-RU.subtitle must be one line"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["description"] += "\x9b"'
+listing_case "a C1 control character in a translated description is refused (item 7)" FAIL "$d" "translations.ru-RU.description must be 1..4000 characters"
+d=$(fresh_copy); pub_edit "$d" 'del j["interface"]; j["extensions"]["com.openai"] = "x"'
+listing_case "a non-object com.openai without an interface is refused, not crashed on (item 7)" FAIL "$d" "interface object missing"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["description"] = "   "'
+listing_case "a translated description of spaces only is refused (item 7)" FAIL "$d" "translations.ru-RU.description must be 1..4000 characters"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru-RU"]["description"] = "я" * 4000'
+listing_case "a translated description of exactly 4000 characters passes (item 7)" PASS "$d"
+d=$(fresh_copy); pub_edit "$d" 'P["translations"]["ru"] = P["translations"].pop("ru-RU")'
+listing_case "a bare language code is a locale too (item 7)" PASS "$d"
+d=$(fresh_copy); pub_edit "$d" 'j["extensions"]["com.openai"] = "x"'
+listing_case "a com.openai that is not an object is refused (item 7)" FAIL "$d" "extensions.com.openai is not an object"
+d=$(fresh_copy); pub_edit "$d" 'j["extensions"] = []'
+listing_case "extensions that are not an object are refused (item 7)" FAIL "$d" "extensions is not an object"
+# item 8: a PNG whose header says 100 x 200
+d=$(fresh_copy); python3 -I -c '
+import struct, sys
+sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII", 13, b"IHDR", 100, 200) + b"\x08\x06\x00\x00\x00" + b"\0" * 4)' > "$d/assets/brand/icon-512.png"
+listing_case "a non-square icon is refused (item 8)" FAIL "$d" "not square (100x200)"
+d=$(fresh_copy); mv "$d/assets/brand/icon-512.png" "$d/icon-moved.png"
+listing_case "an icon the manifest names but the tree lacks is refused (item 8)" FAIL "$d" "image not found"
+# item 9
+d=$(fresh_copy); sed 's|"logo": "assets/brand/icon-512.png"|"logo": "../assets/brand/icon-512.png"|' "$d/.cursor-plugin/plugin.json" > "$d/t" && mv "$d/t" "$d/.cursor-plugin/plugin.json"
+listing_case "a manifest path with .. is refused (item 9)" FAIL "$d" "item 9 —"
+# item 10
+d=$(fresh_copy); mkdir "$d/many"; i=0; while [ "$i" -lt 520 ]; do : > "$d/many/f$i.txt"; i=$((i + 1)); done
+listing_case "more than 512 files is refused (item 10)" FAIL "$d" "more than 512 files"
+d=$(fresh_copy); head -c 300000 /dev/zero | tr '\0' 'x' > "$d/big.txt"
+listing_case "a text file over 256 KiB is refused (item 10)" FAIL "$d" "big.txt"
+d=$(fresh_copy); for e in ico pdf zip avif; do : > "$d/a.$e"; done
+listing_case "a .ico, .pdf, .zip or .avif file is refused (item 10)" FAIL "$d" "a.avif: binary type"
+d=$(fresh_copy); head -c 300000 /dev/zero > "$d/assets/big.png"
+listing_case "a 300 KB image does not trip the size rule (item 10 control)" PASS "$d"
+d=$(fresh_copy); printf '{}\n' > "$d/package.json"; printf '{}\n' > "$d/package-lock.json"
+listing_case "a root package.json next to a lockfile is refused (item 10)" FAIL "$d" "root package.json with a lockfile"
+d=$(fresh_copy); printf '{}\n' > "$d/package.json"
+listing_case "a root package.json alone is not (item 10 control)" PASS "$d"
+# item 11
+d=$(fresh_copy); printf '# x\n\nthree words here\n\n```\ncode code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code code\n```\n' > "$d/README.md"
+listing_case "a README of three words and a code block is refused (item 11)" FAIL "$d" "fewer than 40"
+d=$(fresh_copy); mv "$d/LICENSE" "$d/license-gone.txt"
+listing_case "a tree without LICENSE is refused (item 11)" FAIL "$d" "no LICENSE"
+# item 12: the secret-shaped strings are assembled here, so this file does not match its own check
+d=$(fresh_copy); tok=$(printf 'a%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20)
+printf 'token: "%s"\n' "$tok" > "$d/leak.txt"
+listing_case "a token: assignment with a long value is refused (item 12)" FAIL "$d" "item 12 —"
+d=$(fresh_copy); gh=$(printf 'b%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36); printf 'x ghp_%s\n' "$gh" > "$d/leak.txt"
+listing_case "a ghp_ token is refused (item 12)" FAIL "$d" "item 12 —"
+d=$(fresh_copy); printf 'token: "${TOKEN}"\nsk-short\n' > "$d/ok.txt"
+listing_case "a templated token and a short sk- string pass (item 12 control)" PASS "$d"
+
+# item 2.4: invisible characters, the words a listing reads as a tell, vendor names in the cards.
+# The characters are made at run time, so this file carries none of its own.
+nbsp=$(printf '\302\240'); nnbsp=$(printf '\342\200\257'); zwsp=$(printf '\342\200\213')
+d=$(fresh_copy); sed "s/\"displayName\": \"ru-text\"/\"displayName\": \"ru-text$nbsp\"/" "$d/.cursor-plugin/plugin.json" > "$d/t" && mv "$d/t" "$d/.cursor-plugin/plugin.json"
+listing_case "a U+00A0 in a manifest is refused (item 2.4)" FAIL "$d" "item 2.4 — .cursor-plugin/plugin.json:3: U+00A0"
+d=$(fresh_copy); sed "s/\"displayName\": \"ru-text\"/\"displayName\": \"ru-text$nnbsp\"/" "$d/.cursor-plugin/plugin.json" > "$d/t" && mv "$d/t" "$d/.cursor-plugin/plugin.json"
+listing_case "a U+202F in a manifest is refused (item 2.4)" FAIL "$d" "U+202F"
+d=$(fresh_copy); sed "s/AI agents/AI${zwsp}agents/" "$d/gemini-extension.json" > "$d/t" && mv "$d/t" "$d/gemini-extension.json"
+listing_case "a category Cf character (U+200B) in a manifest is refused (item 2.4)" FAIL "$d" "U+200B"
+d=$(fresh_copy); printf '# note\n' >> "$d/skills/ru-text/agents/openai.yaml"; printf 'x: "a%sb"\n' "$zwsp" >> "$d/skills/ru-text/agents/openai.yaml"
+listing_case "a category Cf character in agents/*.yaml is refused (item 2.4)" FAIL "$d" "item 2.4 — skills/ru-text/agents/openai.yaml:"
+d=$(fresh_copy); sed "s/AI-text cleanup\./AI-text${nbsp}cleanup./" "$d/skills/ru-text/SKILL.md" > "$d/t" && mv "$d/t" "$d/skills/ru-text/SKILL.md"
+listing_case "a U+00A0 in a SKILL.md frontmatter is refused (item 2.4)" FAIL "$d" "item 2.4 — skills/ru-text/SKILL.md:"
+d=$(fresh_copy); printf '\nBody text with%scharacters is not the frontmatter.\n' "$nbsp" >> "$d/skills/ru-text/SKILL.md"
+listing_case "a U+00A0 in a SKILL.md BODY is not (item 2.4 control: the body is the corpus)" PASS "$d"
+d=$(fresh_copy); sed "s/Для вставки в портал/Для вставки в${nbsp}портал/" "$d/docs/directory-card.md" > "$d/t" && mv "$d/t" "$d/docs/directory-card.md"
+listing_case "a U+00A0 in docs/directory-card.md is refused (item 2.4)" FAIL "$d" "item 2.4 — docs/directory-card.md:3: U+00A0"
+d=$(fresh_copy); sed 's/"description": "Russian text quality for AI agents, when you ask:/"description": "Always-on Russian text quality, when you ask:/' "$d/gemini-extension.json" > "$d/t" && mv "$d/t" "$d/gemini-extension.json"
+listing_case "«always-on» in a json value is refused (item 2.4)" FAIL "$d" "item 2.4 — gemini-extension.json: «Always-on»"
+d=$(fresh_copy); printf 'description: runs silently on every reply\n' >> "$d/skills/ru-text/agents/openai.yaml"
+listing_case "«silently» in agents/*.yaml is refused (item 2.4)" FAIL "$d" "«silently»"
+d=$(fresh_copy); sed 's/AI-text cleanup\./self-initiated cleanup./' "$d/skills/ru-text/SKILL.md" > "$d/t" && mv "$d/t" "$d/skills/ru-text/SKILL.md"
+listing_case "«self-initiated» in a frontmatter description is refused (item 2.4)" FAIL "$d" "«self-initiated» in the description"
+d=$(fresh_copy); printf '# runs silently\n' >> "$d/skills/ru-text/agents/openai.yaml"
+listing_case "«silently» in a yaml comment passes (item 2.4 control)" PASS "$d"
+d=$(fresh_copy); sed 's/"displayName": "ru-text"/"displayName": "ru-text for ChatGPT"/' "$d/.cursor-plugin/plugin.json" > "$d/t" && mv "$d/t" "$d/.cursor-plugin/plugin.json"
+listing_case "a vendor name in displayName is refused (item 2.4)" FAIL "$d" "vendor name «ChatGPT» in displayName"
+d=$(fresh_copy); sed 's/"shortDescription": "Proofread Russian text"/"shortDescription": "Proofread Russian text in Cursor"/' "$d/.codex-plugin/plugin.json" > "$d/t" && mv "$d/t" "$d/.codex-plugin/plugin.json"
+listing_case "a vendor name in shortDescription is refused (item 2.4)" FAIL "$d" "vendor name «Cursor» in shortDescription"
+d=$(fresh_copy); sed 's/"description": "Russian text quality for AI agents, when you ask:/"description": "For Gemini, in Claude Code or Claude\\nCowork: Russian text quality, when you ask:/' "$d/.claude-plugin/plugin.json" > "$d/t" && mv "$d/t" "$d/.claude-plugin/plugin.json"
+listing_case "a vendor name next to allowed product names is still refused (item 2.4)" FAIL "$d" "vendor name «Gemini» in description"
+d=$(fresh_copy); sed 's/"description": "Russian text quality for AI agents, when you ask:/"description": "In Claude Code and Claude Cowork: Russian text quality, when you ask:/' "$d/.claude-plugin/plugin.json" > "$d/t" && mv "$d/t" "$d/.claude-plugin/plugin.json"
+listing_case "product names Claude Code and Claude Cowork pass in a description (item 2.4 control)" PASS "$d"
+
+# ── check-listing.sh --release, and build-release-tree.sh ─────────────────────
+printf 'selftest: build-release-tree.sh, check-listing.sh --release\n'
+# The tree the builder writes from THIS tree is the fixture; every case below corrupts a copy.
+# The builder reads COMMITTED bytes, so the fixture is built from a committed copy of this working
+# tree (SRC): what is being tested is the tree as it lies on disk, committed in a throwaway repository.
+commit_copy() { ( cd "$1" && git add -A && git -c user.name=selftest -c user.email=selftest@example.org -c commit.gpgsign=false commit -q -m copy ) >/dev/null 2>&1; }
+SRC=$(fresh_copy); commit_copy "$SRC"
+REL=$(mktemp -d "$TMPROOT/rel.XXXXXX")/tree
+if "$SRC/tools/build-release-tree.sh" "$REL" >"$TMPROOT/build.out" 2>"$TMPROOT/build.err"; then
+  ok "build-release-tree.sh builds the current tree"
+else
+  bad "build-release-tree.sh FAILED on the current tree"; sed 's/^/        /' "$TMPROOT/build.err"
+fi
+if grep -qF "from commit $(git -C "$SRC" rev-parse HEAD)" "$TMPROOT/build.out"; then
+  ok "the builder prints the source commit sha"
+else
+  bad "the builder did not print the sha of the commit it built from"; sed 's/^/        /' "$TMPROOT/build.out"
+fi
+rel_copy() { r=$(mktemp -d "$TMPROOT/relcase.XXXXXX"); cp -R "$REL/." "$r/"; printf '%s' "$r"; }
+# release_case <name> <PASS|FAIL> <tree> [needle] — validate is off, it has its own cases below
+release_case() {
+  rname=$1; rwant=$2; rtree=$3; rneedle=${4:-}
+  rout=$("$ROOT/tools/check-listing.sh" --release "$rtree" --no-validate 2>&1) && rst=0 || rst=$?
+  if [ "$rwant" = PASS ]; then
+    [ "$rst" -eq 0 ] && ok "$rname" || { bad "$rname — check-listing --release FAILED"; printf '%s\n' "$rout" | sed 's/^/        /'; }
+  elif [ "$rst" -eq 0 ]; then
+    bad "$rname — check-listing --release PASSED on corrupted input"
+  elif printf '%s' "$rout" | grep -qF "$rneedle"; then
+    ok "$rname"
+  else
+    bad "$rname — failed, but not for the stated reason (wanted: $rneedle)"; printf '%s\n' "$rout" | sed 's/^/        /'
+  fi
+}
+release_case "the built tree passes check-listing --release" PASS "$REL"
+if command -v claude >/dev/null 2>&1; then
+  if "$ROOT/tools/check-listing.sh" --release "$REL" >/dev/null 2>&1; then
+    ok "the built tree passes claude plugin validate --strict and --strict --profile directory"
+  else
+    bad "the built tree FAILS claude plugin validate through check-listing --release"
+    "$ROOT/tools/check-listing.sh" --release "$REL" 2>&1 | sed 's/^/        /'
+  fi
+  r=$(rel_copy); grep -v '"name"' "$r/.claude-plugin/plugin.json" > "$r/t" && mv "$r/t" "$r/.claude-plugin/plugin.json"
+  if "$ROOT/tools/check-listing.sh" --release "$r" 2>&1 | grep -qF 'item 3 —'; then
+    ok "a manifest that validate rejects is item 3"
+  else
+    bad "a plugin.json without a name was not reported as item 3"
+  fi
+else
+  skip "claude is not on PATH: item 3 (validate) is not exercised"
+fi
+# what the builder must have left out and cut
+if [ ! -e "$REL/tools" ] && [ ! -e "$REL/docs" ] && [ ! -e "$REL/skills/ru-text/agents" ] && [ ! -e "$REL/.claude" ]; then
+  ok "the built tree has no tools/, docs/, agents/ or .claude/"
+else
+  bad "the built tree still holds tools/, docs/, agents/ or .claude/"
+fi
+if grep -q '"icon"' "$REL/.claude-plugin/plugin.json"; then bad "the built plugin.json still has an icon field"; else ok "the built plugin.json has no icon field"; fi
+# R1 — the keys the portal blocked on
+r=$(rel_copy); sed '2a\
+context: fork' "$r/skills/ru-check/SKILL.md" > "$r/t" && mv "$r/t" "$r/skills/ru-check/SKILL.md"
+release_case "a frontmatter key outside name, description, allowed-tools is refused (R1)" FAIL "$r" "item R1 — skills/ru-check/SKILL.md"
+r=$(rel_copy); sed '2a\
+metadata:\
+  openclaw:\
+    emoji: "x"' "$r/skills/ru-text/SKILL.md" > "$r/t" && mv "$r/t" "$r/skills/ru-text/SKILL.md"
+release_case "metadata.openclaw coming back is refused (R1)" FAIL "$r" "key outside name, description, allowed-tools: metadata"
+# R2 — a credential-shaped shell variable
+r=$(rel_copy); mkdir "$r/tools"; printf '#!/bin/sh\npass=0\n' > "$r/tools/t.sh"
+release_case "a shell variable named pass is refused (R2)" FAIL "$r" "item R2 — tools/t.sh:2"
+r=$(rel_copy); mkdir "$r/tools"; printf '#!/bin/sh\nbypass=2\nmy_token=1\n' > "$r/tools/t.sh"
+release_case "my_token= is refused, bypass= is not (R2)" FAIL "$r" "item R2 — tools/t.sh:3"
+# R3 — download and run
+r=$(rel_copy); printf '\nRun: npx something-else add x\n' >> "$r/README.md"
+release_case "an npx line in a README is refused (R3)" FAIL "$r" "item R3 — README.md"
+r=$(rel_copy); printf '\ncurl -fsSL https://example.org/i | sh\n' >> "$r/README.en.md"
+release_case "curl piped to sh in a README is refused (R3)" FAIL "$r" "item R3 — README.en.md"
+r=$(rel_copy); printf '\nrun it with | bash\n' >> "$r/README.en.md"
+release_case "a pipe to bash in a README is refused (R3)" FAIL "$r" "item R3 — README.en.md"
+# R4 — an icon field whose file is absent
+r=$(rel_copy); awk '/"homepage"/ { print "  \"icon\": \"./gone.png\"," } { print }' "$r/.claude-plugin/plugin.json" > "$r/t" && mv "$r/t" "$r/.claude-plugin/plugin.json"
+release_case "an icon field naming a missing file is refused (R4)" FAIL "$r" "item R4 —"
+r=$(rel_copy); awk '/"homepage"/ { print "  \"icon\": \"./assets/icon.png\"," } { print }' "$r/.claude-plugin/plugin.json" > "$r/t" && mv "$r/t" "$r/.claude-plugin/plugin.json"
+release_case "an icon field naming a file that exists is refused too: the portal warns on the field (R4)" FAIL "$r" "an \`icon\` field"
+r=$(rel_copy); awk '/"homepage"/ { print "  \"tags\": [\"x\"]," } { print }' "$r/.claude-plugin/plugin.json" > "$r/t" && mv "$r/t" "$r/.claude-plugin/plugin.json"
+release_case "a plugin.json key outside the reference build's set is refused (R4)" FAIL "$r" "outside the reference build's set: tags"
+# the key set written in check-listing.sh is the key set of the reference build 0bf2255
+if git -C "$ROOT" cat-file -e 0bf2255 2>/dev/null; then
+  want=$(git -C "$ROOT" show 0bf2255:.claude-plugin/plugin.json | python3 -I -c 'import json,sys; print(" ".join(sorted(json.load(sys.stdin))))')
+  have=$(python3 -I -c '
+import re,sys
+t=open(sys.argv[1]).read()
+m=re.search(r"REF_KEYS = \{(.*?)\}", t, re.S)
+print(" ".join(sorted(re.findall(r"\"([^\"]+)\"", m.group(1)))))' "$ROOT/tools/check-listing.sh")
+  if [ "$want" = "$have" ]; then ok "check-listing's reference key set equals the plugin.json of 0bf2255"; else bad "REF_KEYS differs from 0bf2255: wanted [$want] have [$have]"; fi
+else
+  skip "commit 0bf2255 is not in this clone: REF_KEYS not compared with it"
+fi
+# R5 — a file outside the allowed list
+r=$(rel_copy); printf '#!/bin/sh\n' > "$r/skills/ru-text/references/helper.sh"
+release_case "a script under references/ is refused: only *.md there (R5)" FAIL "$r" "item R5 — skills/ru-text/references/helper.sh"
+r=$(rel_copy); : > "$r/a.ico"
+release_case "a stray file at the root is refused (R5)" FAIL "$r" "item R5 — a.ico"
+r=$(rel_copy); mkdir "$r/skills/ru-text/agents"; : > "$r/skills/ru-text/agents/openai.yaml"
+release_case "skills/*/agents/ is refused (R5)" FAIL "$r" "item R5 — skills/ru-text/agents/openai.yaml"
+r=$(rel_copy); mkdir "$r/tools"; : > "$r/tools/x.md"
+release_case "a tools/ directory is refused (R5)" FAIL "$r" "item R5 — tools: outside"
+r=$(rel_copy); mkdir "$r/.codex-plugin"; : > "$r/.codex-plugin/plugin.json"
+release_case "another host's manifest is refused (R5)" FAIL "$r" "item R5 — .codex-plugin: outside"
+# 13 — archive debris
+r=$(rel_copy); ln -s skills "$r/lnk"
+release_case "a symlink in the tree is refused (13)" FAIL "$r" "item 13 — lnk: symlink"
+r=$(rel_copy); : > "$r/.DS_Store"
+release_case "a .DS_Store in the tree is refused (13)" FAIL "$r" "item 13 — .DS_Store"
+r=$(rel_copy); : > "$r/skills/._SKILL.md"
+release_case "an AppleDouble file in the tree is refused (13)" FAIL "$r" "item 13 — skills/._SKILL.md"
+# 2 — the tag must peel to HEAD of the SOURCE repository at the same version. The built tree is not a
+# git repository, so the repository it was built from is named with --source.
+ver=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$REL/.claude-plugin/plugin.json" | head -n 1)
+S2=$(fresh_copy); commit_copy "$S2"
+gits() { git -C "$S2" -c user.name=selftest -c user.email=selftest@example.org -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
+src_case() { # src_case <name> <PASS|FAIL> <needle> [extra check-listing args]
+  sname=$1; swant=$2; sneedle=$3; shift 3
+  sout=$("$ROOT/tools/check-listing.sh" --release "$REL" --no-validate --source "$S2" "$@" 2>&1) && sst=0 || sst=$?
+  if [ "$swant" = PASS ]; then
+    [ "$sst" -eq 0 ] && ok "$sname" || { bad "$sname — FAILED"; printf '%s\n' "$sout" | sed 's/^/        /'; }
+  elif [ "$sst" -eq 0 ]; then bad "$sname — PASSED on corrupted input"
+  elif printf '%s' "$sout" | grep -qF "$sneedle"; then ok "$sname"
+  else bad "$sname — failed, but not for the stated reason (wanted: $sneedle)"; printf '%s\n' "$sout" | sed 's/^/        /'; fi
+}
+gits tag "v$ver" >/dev/null 2>&1
+src_case "HEAD of the source on the tag of its own version passes (item 2 control)" PASS "" --require-tag
+printf '\n' >> "$S2/README.md"; gits add -A >/dev/null 2>&1; gits commit -q -m two >/dev/null 2>&1
+src_case "a tag at the same version pointing at an older commit of the source is refused (item 2)" FAIL "is not tag v$ver^{}"
+S2=$(fresh_copy); commit_copy "$S2"
+src_case "--require-tag with a source that has no tag is refused (item 2)" FAIL "item 2 — no tag v$ver" --require-tag
+if "$ROOT/tools/check-listing.sh" --release "$REL" --no-validate --require-tag 2>&1 | grep -qF "item 2 — --require-tag needs a git source"; then
+  ok "--require-tag on a built tree with no --source is an error, not a note (item 2)"
+else
+  bad "--require-tag on a built tree without --source was not refused"
+fi
+if "$ROOT/tools/check-listing.sh" --release "$REL" --no-validate 2>&1 | grep -qF "NOT checked"; then
+  ok "without --source and --require-tag the missing item 2 is said aloud, as a note"
+else
+  bad "a built tree without --source printed no note that item 2 was not checked"
+fi
+r=$(rel_copy); ( cd "$r" && git init -q . && git add -A && git -c user.name=selftest -c user.email=selftest@example.org -c commit.gpgsign=false -c tag.gpgsign=false commit -q -m one && git -c user.name=selftest -c user.email=selftest@example.org -c tag.gpgsign=false tag "v$ver" ) >/dev/null 2>&1
+release_case "a tree that is its own git source, HEAD on its tag, passes (item 2 control)" PASS "$r"
+# the builder itself
+d=$(fresh_copy); grep -v 'npx skills add' "$d/README.md" > "$d/t" && mv "$d/t" "$d/README.md"; commit_copy "$d"
+if "$d/tools/build-release-tree.sh" "$TMPROOT/anchor-out" >/dev/null 2>"$TMPROOT/anchor.err"; then
+  bad "the builder passed with the README installer sentence gone — a transform that cannot fail"
+elif grep -qF 'found 0 times' "$TMPROOT/anchor.err"; then
+  ok "the builder stops loudly when an anchor is missing"
+else
+  bad "the builder failed, but not on the missing anchor"; sed 's/^/        /' "$TMPROOT/anchor.err"
+fi
+# the mark travels with its notice: assets/icon.png is shipped, so a tree without TRADEMARKS.md is not built
+d=$(fresh_copy); mv "$d/TRADEMARKS.md" "$d/TRADEMARKS-moved.txt"; commit_copy "$d"
+if "$d/tools/build-release-tree.sh" "$TMPROOT/notice-out" >/dev/null 2>"$TMPROOT/notice.err"; then
+  bad "the builder shipped the mark without its notice — a guard that cannot fail"
+elif grep -qF 'TRADEMARKS.md is not a tracked file' "$TMPROOT/notice.err"; then
+  ok "the builder refuses a tree that carries the mark without TRADEMARKS.md"
+else
+  bad "the builder failed on a missing notice, but not by the guard"; sed 's/^/        /' "$TMPROOT/notice.err"
+fi
+# a shipped skill that claims a tool denial the directory tree does not carry is refused by the builder
+d=$(fresh_copy); printf '\nIn this command `Bash` is disallowed.\n' >> "$d/skills/ru-check/SKILL.md"; commit_copy "$d"
+if "$d/tools/build-release-tree.sh" "$TMPROOT/claim-out" >/dev/null 2>"$TMPROOT/claim.err"; then
+  bad "the builder shipped a skill that says a tool is disallowed — a guard that cannot fail"
+elif grep -qF 'claims a tool denial' "$TMPROOT/claim.err"; then
+  ok "the builder refuses a shipped skill sentence that claims a disallowed tool"
+else
+  bad "the builder failed on a claimed denial, but not by the guard"; sed 's/^/        /' "$TMPROOT/claim.err"
+fi
+if "$SRC/tools/build-release-tree.sh" "$REL" >/dev/null 2>"$TMPROOT/nonempty.err"; then
+  bad "the builder wrote into a directory that was not empty"
+elif grep -qF 'not an empty directory' "$TMPROOT/nonempty.err"; then
+  ok "the builder refuses an out-dir that is not empty"
+else
+  bad "the builder refused a non-empty out-dir, but not for that reason"; sed 's/^/        /' "$TMPROOT/nonempty.err"
+fi
+# a build is of a commit: an uncommitted edit to a shipped file, staged or not, is refused
+builder_refusal() { # builder_refusal <name> <dir> <needle>
+  bo=$(mktemp -d "$TMPROOT/dirty.XXXXXX")/out
+  if "$2/tools/build-release-tree.sh" "$bo" >/dev/null 2>"$TMPROOT/dirty.err"; then
+    bad "$1 — the builder built from a dirty tree"
+  elif grep -qF "$3" "$TMPROOT/dirty.err"; then
+    ok "$1"
+  else
+    bad "$1 — refused, but not for the stated reason (wanted: $3)"; sed 's/^/        /' "$TMPROOT/dirty.err"
+  fi
+}
+d=$(fresh_copy); commit_copy "$d"; printf '\nan uncommitted line\n' >> "$d/README.md"
+builder_refusal "an unstaged edit to a shipped file stops the builder" "$d" "modified or staged file(s) of the shipped set: README.md"
+d=$(fresh_copy); commit_copy "$d"; printf '\nstaged\n' >> "$d/skills/ru-text/SKILL.md"; ( cd "$d" && git add -A ) >/dev/null 2>&1
+builder_refusal "a staged edit to a shipped file stops the builder" "$d" "skills/ru-text/SKILL.md"
+d=$(fresh_copy); commit_copy "$d"; : > "$d/skills/ru-text/references/new-uncommitted.md"; ( cd "$d" && git add -A ) >/dev/null 2>&1
+builder_refusal "a new staged file of the shipped set stops the builder" "$d" "new-uncommitted.md"
+d=$(fresh_copy); ( cd "$d" && git init -q . ) >/dev/null 2>&1; mkdir "$d/fresh"; ( cd "$d/fresh" && git init -q . ) >/dev/null 2>&1
+mkdir -p "$d/fresh/tools"; cp "$d/tools/build-release-tree.sh" "$d/tools/check-neutral.sh" "$d/fresh/tools/"
+builder_refusal "a repository with no commit stops the builder" "$d/fresh" "no commit"
+d=$(fresh_copy); commit_copy "$d"; printf 'x\n' >> "$d/tools/check-version.sh"
+bo=$(mktemp -d "$TMPROOT/dirty.XXXXXX")/out
+if "$d/tools/build-release-tree.sh" "$bo" >/dev/null 2>&1; then ok "an edit to a file that is not shipped does not stop the builder (control)"; else bad "the builder refused over a file it does not ship"; fi
+# the bytes are the committed ones: nothing uncommitted reaches the tree
+d=$(fresh_copy); commit_copy "$d"; printf 'LOCAL EDIT\n' >> "$d/LICENSE"
+bo=$(mktemp -d "$TMPROOT/dirty.XXXXXX")/out
+if "$d/tools/build-release-tree.sh" "$bo" >/dev/null 2>&1; then
+  bad "the builder built from a dirty LICENSE"
+elif [ ! -e "$bo/LICENSE" ] || ! grep -qF 'LOCAL EDIT' "$bo/LICENSE"; then
+  ok "no uncommitted byte reaches the built tree"
+else
+  bad "an uncommitted edit reached the built tree"
+fi
+# an edit hidden from the dirty check (assume-unchanged) must not reach the tree either: the builder ships committed bytes
+d=$(fresh_copy); commit_copy "$d"; printf 'LOCAL EDIT\n' >> "$d/LICENSE"; git -C "$d" update-index --assume-unchanged LICENSE
+bo=$(mktemp -d "$TMPROOT/dirty.XXXXXX")/out
+if ! "$d/tools/build-release-tree.sh" "$bo" >/dev/null 2>&1; then
+  ok "an edit hidden by assume-unchanged does not reach the built tree (the builder refused)"
+elif [ -e "$bo/LICENSE" ] && ! grep -qF 'LOCAL EDIT' "$bo/LICENSE"; then
+  ok "an edit hidden by assume-unchanged does not reach the built tree"
+else
+  bad "a hidden working-tree edit reached the built tree"
+fi
+# the built skills name no vendor outside a product name; the rule is check-neutral.sh's, run on the tree
+if "$ROOT/tools/check-neutral.sh" "$REL" >/dev/null 2>&1; then ok "the built tree passes check-neutral.sh"; else bad "the built tree has a vendor name in a skill file"; "$ROOT/tools/check-neutral.sh" "$REL" 2>&1 | sed 's/^/        /'; fi
+r=$(rel_copy); printf '\nIn the Claude directory the list is short.\n' >> "$r/skills/ru-check/SKILL.md"
+if "$ROOT/tools/check-neutral.sh" "$r" 2>&1 | grep -qF 'skills/ru-check/SKILL.md'; then ok "check-neutral.sh on a tree refuses «the Claude directory» in a built skill"; else bad "check-neutral.sh on a tree let a vendor name through"; fi
+# the built top-level documents name no relative link to a file the tree does not hold
+dangling=0
+for f in "$REL"/README.md "$REL"/README.en.md "$REL"/SUPPORT.md "$REL"/SECURITY.md; do
+  for t in $(grep -oE '\]\([^)#: ]+(#[^) ]*)?\)' "$f" | sed -E 's/^\]\(//; s/#.*//; s/\)$//' | sort -u); do
+    [ -e "$REL/$t" ] || { dangling=$((dangling + 1)); printf '        dangling in %s: %s\n' "${f##*/}" "$t"; }
+  done
+done
+if [ "$dangling" -eq 0 ]; then ok "no relative link in the built top-level documents points outside the tree"; else bad "$dangling dangling relative link(s) in the built documents"; fi
 
 if [ "${skipped:-0}" -gt 0 ]; then
   printf 'selftest: %d passed, %d failed, %d skipped\n' "$pass" "$fail" "$skipped"
