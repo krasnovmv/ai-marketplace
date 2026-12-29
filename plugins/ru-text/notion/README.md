@@ -4,7 +4,7 @@ Two ways to use ru-text with Notion: as a Notion AI Custom Skill (standalone) or
 
 ## Option A: Notion AI Custom Skill
 
-Turn any Notion page into a Russian text quality assistant. Requires Notion Business or Enterprise plan.
+The skill connects ru-text to Notion Agent, which then checks the quality of Russian text on any page. Notion AI comes with the Business and Enterprise plans; Free and Plus get a small number of trial answers (as of 25 December 2026).
 
 ### Setup
 
@@ -25,7 +25,7 @@ Turn any Notion page into a Russian text quality assistant. Requires Notion Busi
 ### What's included
 
 The skill template is a condensed subset of the corpus:
-- 13 typography rules (always applied)
+- 13 typography rules (applied every time the skill runs)
 - 92 stop-words across 8 categories with replacements
 - 30 anti-patterns (bureaucratic language, passive voice, bloat, pleonasms)
 - AI-text tells (neuroslop): 4 categories, 9 examples
@@ -39,7 +39,7 @@ Use the full ru-text plugin with Notion pages through Claude Code and the offici
 
 ### Setup
 
-1. Install ru-text in Claude Code: `/plugin install ru-text@claude-community`
+1. Install ru-text in Claude Code: `/plugin marketplace add talkstream/ru-text`, then `/plugin install ru-text@ru-text`
 2. Connect the Notion MCP server ([setup guide](https://developers.notion.com/guides/mcp/get-started-with-mcp))
 3. Grant Claude Code access to the relevant Notion pages
 
@@ -70,7 +70,7 @@ Score the text quality of my Notion page "About us" using /ru-text:ru-score.
 
 ## Способ А: навык Notion AI
 
-Любая страница Notion превращается в ассистента по качеству русского текста. Нужен Notion Business или Enterprise.
+Навык подключает ru-text к Notion Agent: на любой странице он проверяет качество русского текста. Notion AI входит в тарифы Business и Enterprise, на Free и Plus дают немного пробных ответов (по состоянию на 25 декабря 2026 года).
 
 ### Настройка
 
@@ -91,7 +91,7 @@ Score the text quality of my Notion page "About us" using /ru-text:ru-score.
 ### Что входит
 
 Шаблон навыка — сжатая выборка из корпуса:
-- 13 правил типографики (применяются всегда)
+- 13 правил типографики (применяются при каждом вызове навыка)
 - 92 стоп-слова в 8 категориях с заменами
 - 30 антипаттернов (канцелярит, пассивный залог, многословие, плеоназмы)
 - Признаки ИИ-текста (нейрослоп): 4 категории, 9 примеров
@@ -105,7 +105,7 @@ Score the text quality of my Notion page "About us" using /ru-text:ru-score.
 
 ### Настройка
 
-1. Установите ru-text в Claude Code: `/plugin install ru-text@claude-community`
+1. Установите ru-text в Claude Code: `/plugin marketplace add talkstream/ru-text`, затем `/plugin install ru-text@ru-text`
 2. Подключите Notion MCP-сервер ([инструкция](https://developers.notion.com/guides/mcp/get-started-with-mcp))
 3. Предоставьте Claude Code доступ к нужным страницам Notion
 

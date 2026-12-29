@@ -4,7 +4,7 @@
 **Repo:** https://github.com/talkstream/ru-text
 **Site:** https://ru-text.org
 **Sponsors:** https://github.com/sponsors/talkstream
-**Version:** 2.10.10 | **License:** MIT | **Platforms:** Claude Code, GitHub Copilot, Windsurf, Cursor, Cline, JetBrains (Junie), Continue.dev, Codex CLI, Gemini CLI, Google Antigravity, OpenClaw, Notion
+**Version:** 3.0.0 | **License:** MIT | **Platforms:** Claude Code, GitHub Copilot, Windsurf, Cursor, Cline, JetBrains (Junie), Continue.dev, Codex CLI, Gemini CLI, Google Antigravity, OpenClaw, Notion
 
 Over 2,000 independently formulated linguistic atoms across 7 thematic areas. No verbatim quotes, full source attribution.
 
@@ -12,7 +12,7 @@ Over 2,000 independently formulated linguistic atoms across 7 thematic areas. No
 
 1. **Quality** — every rule must be accurate and actionable
 2. **User care** — plugin helps, never restricts. User's explicit style request overrides defaults
-3. **Performance** — SKILL.md at most **650 words** (measured as runs of ASCII whitespace by `tools/check-dogfood.sh`; GNU and BSD `wc -w` disagree on no-break spaces); references load on demand, not at startup. The figure used to read «under 600» and was false: the file was 615 words when nobody checked, and the always-on dash fix of 01.08.2026 took it to 640. The budget is now a gate in `tools/check-dogfood.sh`, not a sentence — a size claim about the one file loaded on every turn is exactly the kind that goes stale in silence.
+3. **Performance** — SKILL.md at most **650 words** (measured as runs of ASCII whitespace by `tools/check-dogfood.sh`; GNU and BSD `wc -w` disagree on no-break spaces); references load on demand, not at startup. The figure used to read «under 600» and was false: the file was 615 words when nobody checked, and the always-on dash fix of 01.08.2026 took it to 640. The budget is now a gate in `tools/check-dogfood.sh`, not a sentence — a size claim about the one file loaded whenever the skill is called is exactly the kind that goes stale in silence.
 4. **Legal safety** — no "distilled from", no implied endorsement, no author names in section headers
 
 ## Architecture
@@ -24,17 +24,19 @@ Over 2,000 independently formulated linguistic atoms across 7 thematic areas. No
 openclaw.plugin.json            → OpenClaw native plugin manifest
 gemini-extension.json           → Gemini CLI extension metadata
 (No new manifests needed — GitHub Copilot, Windsurf, Cline, JetBrains Junie, and Continue.dev read standard SKILL.md natively)
-skills/ru-text/SKILL.md         → always-on typography + routing table (≤650 words, gated, cross-platform)
-skills/ru-text/references/      → 8 domain files + addenda + sources (loaded on demand)
+skills/ru-text/SKILL.md         → typography + routing table, invoked when the user asks (since 3.0; ≤650 words, gated, cross-platform)
+skills/ru-text/references/      → 8 domain files + addenda.md (the index of AD rules) + 4 addenda-*.md (the rules) + sources (loaded on demand)
 skills/ru-text/agents/openai.yaml → Codex skill metadata (Claude ignores)
 skills/ru-text/agents/gemini.yaml → Gemini skill metadata (Claude ignores)
-skills/ru-check/SKILL.md        → /ru-text:ru-check full-corpus check (fork context, read-only; moved from commands/ in a2d26d1)
+skills/ru-check/SKILL.md        → /ru-text:ru-check full-corpus check on explicit words («прогони ru-text», «полная вычитка»; fork context, read-only; moved from commands/ in a2d26d1)
 skills/ru-score/SKILL.md        → /ru-text:ru-score 0–10 quality score (fork context, read-only; moved from commands/ in a2d26d1)
 notion/ru-text-notion-skill.md  → Notion AI Custom Skill template (self-contained, ~1450 words)
 notion/README.md                → Bilingual Notion setup guide (AI Skill + MCP workflow)
 README.md + README.en.md        → bilingual docs (RU primary = GitHub default; EN in README.en.md; welcoming EN switcher atop README.md)
 PRIVACY_POLICY.md               → zero data collection statement
-assets/icon.png                 → 512×512 marketplace icon (Codex composerIcon; derived from logo-round.png)
+assets/icon.png                 → 512×512 icon of the Claude directory tree (tools/build-release-tree.sh; the tree has no icon field), same bytes as assets/brand/icon-512.png — held by tools/check-assets.sh
+assets/brand/                   → the mark, the icons, the palette, DESIGN.md, NOTICE.md
+TRADEMARKS.md + TRADEMARKS.ru.md → Name and Mark Policy
 ```
 
 Progressive disclosure: Claude reads SKILL.md first (typography rules, top stop-words, routing table), then loads domain-specific references only when the task requires them.
@@ -134,8 +136,11 @@ Practically, three tests before a rule is written:
 Corollary for release notes and README: claims about the corpus text ship; claims about run
 outcomes do not.
 
+**Exception, director 24.12.2026:** measured numbers ship when they come with the method, the model and the date — the «with the
+skill and without it» comparison and the full run of the open golden set, failures included (plan 2.12 → 3.0 → 3.1, step 3.8).
+
 ### Content
-- New rules from experience → `addenda.md` (AD-1, AD-2, …), NOT domain files
+- New rules from experience → the `addenda-*.md` file that fits (AD-1, AD-2, …), NOT domain files, plus a row in the index `addenda.md`; a reference file stays under 40,000 bytes and 800 lines (`tools/check-dogfood.sh`)
 - Reference files >100 lines must have Table of Contents
 - SKILL.md description: 250 chars is OUR style budget (`tools/check-version.sh`), not a platform limit — Claude Code truncates the listing at 1,536, upload/API/standard allow 1,024 (09.10.2026; `~/.claude/runbooks/plugin-marketplaces.md` §3.3, §7)
 - Plugin must follow its own typography rules (dogfooding)
@@ -172,6 +177,12 @@ outcomes do not.
 - awesome-claude-code (hesreallyhim): ⚠ CLOSED to outsiders since 09.10.2026 — the owner limited issue creation and comments to collaborators, so #1543 can be neither edited, closed nor resubmitted; the director unsubscribed and left. Do not plan submissions there. History: NEVER submit via gh CLI — web form only (confirmed); the «14-day cooldown» is NOT confirmed — no COOLDOWN.md, no term in CONTRIBUTING; the real gates are a resource age of 14 days or 100 stars and one open application per author (09.10.2026, `~/.claude/runbooks/plugin-marketplaces.md` §3.9, §7 item 17)
 - Anthropic marketplaces (re-measured 2026-10-09): ru-text IS in `anthropics/claude-plugins-community` (2284 entries, index 1633, pinned by sha) and IS NOT in `anthropics/claude-plugins-official` (315 entries). ⚠ **The official tier CANNOT be applied for** — the docs say it (the former wording «There is no application process…» no longer exists, 09.10.2026): the portal «doesn't take submissions through the directory portal. If you work with an Anthropic partner contact, ask them about an official-marketplace listing» (code.claude.com/docs/en/plugins/publish.md:133; `~/.claude/runbooks/plugin-marketplaces.md` §3.2). The old note here claimed one form served both directories and that curators picked the tier; that was false, and it cost a session's worth of planning. The Console form (platform.claude.com/plugins/submit) is no longer supported (09.10.2026, `~/.claude/runbooks/plugin-marketplaces.md` §3.2, §7 item 5); the current path is the developer portal https://claude.ai/directory/manage (paid claude.ai plan, GitHub, security scan, human review of a new listing). Per the docs a listing submitted earlier «stays as it is»; moving it (Withdraw + resubmit, or directory@anthropic.com) is the director's call. Whether portal submissions reach the community mirror is UNVERIFIED. `clau.de/plugin-directory-submission` now 302s to https://claude.com/docs/directory/publish, which no longer carries the two old form links. PRs opened directly to either repo are auto-closed (read-only mirrors of Anthropic's internal pipeline). **Do NOT assume a release reaches community-marketplace users: measure the pin.** The nightly `bump-plugin-shas` sweep reached us once — `bump(ru-text): 44c2da92 → 98246bd7` merged 2026-08-09 (`gh pr view 2190 --repo anthropics/claude-plugins-community`) — and is now OFF: the workflow is `disabled_manually` since 2026-08-14, the last bot bump was 2026-08-13, and the ru-text pin is still `98246bd7` (a commit of 2026-08-01, BEFORE v2.1.0), far behind HEAD — count it with `git rev-list --count 98246bd7..HEAD`, not from this note; the only merge seen after the switch-off was manual (#2373). The 2026-08-09 reading «slow, not stuck» is retired (`~/.claude/runbooks/plugin-marketplaces.md` §3.2, §7 item 6). **Never write in user-facing docs that the pin advances within a day.** The listing DESCRIPTION is curator-written («~1,040 rules», «Eight reference files», «Auto-activates on Russian text output» — behaviour 2.2.0 removed), and the Console form was the route to replace it: the director filed a submission carrying our manifest string on 2026-08-12, and platform.claude.com/plugins shows it **Published**. That is the portal's state, not the catalogue's — measured the same hour, the mirror still serves the curator text and the old pin. Approval in the portal is not delivery to users; read the mirror before claiming either. PRs to either repo are still auto-closed — no manual sha-bump path
 - **Claude Desktop and Cowork sync this repo as a MARKETPLACE, and a server-side validator gates it — one stricter than ours.** Measured 2026-08-12: sync failed with a UI message carrying no diagnosis («Marketplace sync failed. Check the repository URL and try again.») while the real error sat in `~/Library/Logs/Claude/claude.ai-web.log`: a unicode escape in a SKILL.md frontmatter (`emoji: "\U0001F4DD"`, shipped since v1.6.0) rejects the WHOLE marketplace. `claude plugin validate` does not check for this, so a green local gate and a failing sync coexisted for months. On any external rejection read that log — never guess from the UI.
+- ⚠ **24.12.2026: `anthropics/claude-plugins-community` is deprecated** («It will be archived and then deleted», its README; the
+  notes above about its pin are history). It serves ru-text 2.0.1. INSTALL sends people to this repository's own marketplace
+  (`/plugin marketplace add talkstream/ru-text`, `ru-text@ru-text`) and gives the three commands to move over — run live on
+  Claude Code 2.1.358. The same day: Codex CLI 0.179.0 takes both `awesome-codex-plugins` and this repository as a marketplace and,
+  since 0.176.0, hides skill descriptions from the model (call it as `$ru-text:ru-text` when installed as a plugin — a request recorded on 24.12.2026 shows `$ru-text` does not load it — and as `$ru-text` when copied); `agy plugin install <repo URL>` (Antigravity CLI
+  1.5.31) installs all three skills, and a repeat replaces the copy; Gemini CLI stopped serving personal accounts on 18.06.2026.
 - **`displayName` exists and we need it**: without it the UI derives a label from `name` and shows «Ru text». Set in both `plugin.json` and the marketplace entry (different surfaces read different ones). `plugin.json` DOES have an `icon` field («Icon for the plugin's listing in Anthropic's directory. Claude Code doesn't read it») and four listing URL fields (`documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl`); marketplace entries do not know them. The earlier «no icon field» was wrong (09.10.2026, `~/.claude/runbooks/plugin-marketplaces.md` §3.1, §7 item 2).
 - **Two public installers work on this repo and are documented in INSTALL.md § «Одной командой»**: `npx skills add talkstream/ru-text` (Vercel Labs, installs all three skills, 1.1K installs across them on skills.sh on 09.10.2026, `~/.claude/runbooks/plugin-marketplaces.md` §3.9) and `npx skillsbd add talkstream/ru-text/ru-text` (NeuralDeep, one skill, 162). Neither pins a version — both clone `main`, so there is nothing to update on their side. Do not confuse this with the community-marketplace pin, which lags for weeks.
 - **Outside Claude Code the frontmatter accepts exactly six keys** (`name, description, license, compatibility, metadata, allowed-tools`) — that is the claude.ai upload, the Skills API and `package_skill.py`. `ru-text` passes; `ru-check` and `ru-score` do not (`disallowed-tools`, `context: fork`, `user-invocable`) and have no business there. The Skills API in Console is a workspace-private store for API and Managed Agents, NOT a catalogue: no public listing. `anthropics/skills` is spec and examples, not a channel — no CONTRIBUTING (404).
@@ -197,4 +208,4 @@ outcomes do not.
 - OpenClaw indexes ru-text as a **skill** (not plugin). Users install via `openclaw skills install @talkstream/ru-text`, NOT `openclaw plugins install`; the bare slug is ambiguous (`AMBIGUOUS_SKILL_SLUG`: `@talkstream/ru-text` vs `@monaxamo/ru-text`, 09.10.2026, `~/.claude/runbooks/plugin-marketplaces.md` §3.8)
 - Cursor: standalone skill path is `~/.cursor/skills/ru-text`. Full plugin local testing: `~/.cursor/plugins/local/ru-text/` (requires `.cursor-plugin/plugin.json`). `.agents/skills/` IS read by Cursor now, at both project and user level — cursor.com/docs/skills lists `.agents/skills/`, `.cursor/skills/`, `~/.agents/skills/`, `~/.cursor/skills/`, plus compatibility with `.claude/skills/` and `.codex/skills/` (verified 28.07.2026; the older note here said the opposite). PR #8 confirmed the bug; `plugins/local/` confirmed by Cursor engineer in cursor/plugin-template#4
 - NeuralDeep (neuraldeep.ru): listed and live — the April 2026 submission passed moderation. Catalogue at neuraldeep.ru/skills accepts «формат claude-skill и любые репозитории со SKILL.md»; install CLI `npx skillsbd add owner/repo/skill`. Web form at neuraldeep.ru/submit (login required; an anonymous visitor is offered Yandex ID and RMR (Bitrix24), a GitHub sign-in was not seen — 09.10.2026, `~/.claude/runbooks/plugin-marketplaces.md` §3.9)
-- Notion: no plugin architecture. Two integration paths: (1) Notion AI Custom Skill template page in `notion/`, (2) MCP bridge (Claude Code + Notion MCP server). Notion AI Skills require Business/Enterprise plan. Template must be self-contained (no `${CLAUDE_PLUGIN_ROOT}` paths)
+- Notion: no plugin architecture. Two integration paths: (1) Notion AI Custom Skill template page in `notion/`, (2) MCP bridge (Claude Code + Notion MCP server). Notion AI Skills: the old claim «Business/Enterprise plan only» is not on Notion's current help page (notion.com/help/create-and-manage-skills, read 08.12.2026; the old notion-ai-skills URL is 404); invoke with `/` in a Notion Agent chat. Template must be self-contained (no `${CLAUDE_PLUGIN_ROOT}` paths)

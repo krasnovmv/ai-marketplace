@@ -12,7 +12,9 @@ name: gates
 
 on:
   push:
-    branches: [main]
+    # v3 is the 3.0 work branch: main gets one merge at the release, so without this the branch
+    # would reach the release having never run CI (late arbiter check of stage 2, 07.12.2026).
+    branches: [main, v3]
   pull_request:
 
 permissions:
@@ -90,6 +92,18 @@ jobs:
 
       - name: check-assets — manifest images exist, are square, and fit the limit
         run: tools/check-assets.sh
+
+      - name: check-neutral — the skills name no vendor's model, only products
+        run: tools/check-neutral.sh
+
+      - name: check-install — the INSTALL tables say what tools/install-paths.tsv says
+        run: tools/check-install.sh
+
+      - name: check-listing — what the catalogues look at before the product (checklist items 1, 4-12)
+        # `claude plugin validate` returned 0 on the tree the Claude portal blocked; this is the
+        # part of the portal's and OpenAI's checks that can be run here. --release mode runs
+        # against a release tree at 7.1 and 7.3, not here.
+        run: tools/check-listing.sh
 
       - name: No-loss gate — every atom of the pinned baseline still accounted for
         # The baseline is the v1.10.1 corpus, frozen as a historical artefact: it is NOT

@@ -1,4 +1,7 @@
-# v3.0 — the grammar layer the corpus does not have
+# 3.x — the grammar layer the corpus does not have
+
+Planned for «v3.0» when this file was written; 3.0 (December 2026) shipped without it, and the layer
+moved to the 3.x line.
 
 A separate file from `roadmap-v3-formative.md` on purpose. That one opens the formative
 half — what a living sentence *does* — and declares the prohibitive half finished. This one
@@ -72,24 +75,6 @@ correct sentences, and a false positive inside a hard dimension costs more than 
 and do not touch the protected registers, but context decides — «роспись на стене» is
 correct — so the list has to carry its condition with each pair.
 
-**Gapping across numerals that govern different forms** — not yet ranked by the arbiter.
-«Ресурса хватит на 44 года; в худшем темпе — на 18» → «на 18 лет». The elided noun is restored
-from the first conjunct, but after a different numeral it takes a different form (D.2: 2–4 →
-genitive singular, 5–20 → genitive plural), so the gap is ungrammatical. A gap is legal only
-when the omitted word has the same form in both places: «летом — 156 ГБ в сутки, за неделю —
-153» is fine. Neighbours that do not cover it: D.2 checks agreement only when the noun is
-written; I.2 is the same mechanism — one shared word needing two forms — but for verbs.
-Mechanical trigger, closed: two numeral + noun groups in parallel conjuncts, the second numeral
-bare (followed by punctuation or the end of the clause), the two numerals fall into D.2
-rows that prescribe different noun forms, and the noun inflects. The last condition is what makes the legal case
-legal: 156 and 153 sit in D.2 rows with different forms too, but «ГБ» is an invariable abbreviation with
-one form after any numeral, so the restored word is identical in both places; without that
-condition the trigger would fire on its own counter-case. The open form — any gap that changes case — stays out for the same reason
-as participial commas. Evidence of the hole: found by a reader in a published page on
-09.10.2026 after two full `ru-check` runs; the second run reproduced the sentence unchanged
-in its own «corrected text». Before shipping: a golden pair (the sentence above and the legal
-«156 / 153» case) and a blind run that does not name the error in the prompt.
-
 ## Rejected, with the reason, so it is not re-proposed
 
 - **Wandering pronoun / ambiguous reference.** The channels split 2–2, and that split is
@@ -102,6 +87,20 @@ in its own «corrected text». Before shipping: a golden pair (the sentence abov
   reproducible without a dictionary of set collocations.
 - **Speech insufficiency** («отредактировал и опубликовал в блог»). Not covered either, and
   rejected for reasons of its own rather than coverage.
+- **Gapping across numerals that govern different forms** («Ресурса хватит на 44 года; в худшем
+  темпе — на 18» → «на 18 лет»). Rejected as an error class on 07.12.2026: the premise «an
+  omitted word is legal only when it has the same form in both places» has no source behind it,
+  and the examples of Rosenthal § 80.2 and ПАС 2006 (punctuation § 16) restore the dropped word
+  in a form different from the written one. No source was found that bans dropping a counted
+  noun after a second numeral, nor one that allows it by name (UNVERIFIED; looked in Rosenthal
+  § 80, § 164, § 184, § 205 and ПАС § 15–18); that the gap is legal is our reading of those
+  examples. The old evidence — a reader's message of 09.10.2026 and two `ru-check` runs that
+  left the sentence alone — does not justify a rule: a rule is justified by the letter of a
+  source, not by a reader's report or the outcome of a run (`.claude/CLAUDE.md`, «How a rule
+  earns its place»). What stands instead is `editorial-punctuation.md` § A.6 with the paragraph
+  in AD-1.9: the dash at the gap is prescribed per ПАС § 16 and is not counted by AD-1; a missing
+  dash is flagged only after a semicolon or a sentence break, a condition that is our reading
+  of «pause», not a source's wording; the numeral is never asked to get its noun back.
 - **Stacked «который» clauses**, **collisions of function words**, **accidental rhyme in
   prose** — protected register, overlap with a rejected candidate, or not objective.
 

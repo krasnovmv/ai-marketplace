@@ -1,30 +1,88 @@
 # Privacy Policy
 
-**Last updated:** July 30, 2026
+**Last updated:** 26 December 2026 · [Русская версия](PRIVACY_POLICY.ru.md)
 
-## Overview
+**Publisher:** Arseniy Kamyshev (Individual Entrepreneur Arseniy Sergeevich Kamyshev), the author of ru-text.
 
-ru-text is a Russian text quality plugin that contains only static Markdown files. It is designed to have zero impact on your privacy. It runs inside AI coding agents — among them Claude Code, Codex CLI, Cursor, GitHub Copilot, Windsurf, Cline, JetBrains Junie, Continue.dev, Gemini CLI, Google Antigravity, OpenClaw and Notion — and the statement below holds on every one of them, because it is a property of the files, not of the host.
+## In short
 
-## What this plugin does NOT do
+ru-text is a Russian proofreading skill for AI agents: Markdown files with instructions and reference files. It has no server, no account
+and no analytics, and its publisher receives none of your data. The text you give the agent is read by
+the AI product you use the skill in, and that product's own privacy policy applies to it.
 
-- Collect, store, or transmit any personal information
-- Make any network requests to external services
-- Access or modify files outside the plugin directory
-- Track usage, analytics, or telemetry
-- Require authentication or login
-- Use cookies or similar tracking technologies
+## What ru-text is
 
-## What this plugin consists of
+Markdown files: three skills — `ru-text`, `ru-check`, `ru-score` — with their reference files,
+and the plugin manifests the catalogues require. None of these files is a program: nothing in them runs
+as code, opens a network connection or stores data.
 
-- Markdown reference files with text quality rules
-- A plugin manifest (plugin.json)
-- Slash commands defined as Markdown files
+## The data a request involves
 
-## How it works
+- **What is read.** When you ask the agent to proofread, edit or score a text, the agent reads
+  that text — the message you sent or the file you named — together with the ru-text reference
+  files.
+- **Why.** Only to answer that request, in that conversation.
+- **Who receives it.** Nobody on the publisher's side. The conversation is processed by your AI
+  product and its model provider (for example Anthropic for Claude, or OpenAI for ChatGPT and Codex),
+  under their terms and privacy policies.
+- **How long it is kept.** ru-text keeps nothing. How long a conversation is kept is decided by
+  your AI product and your settings in it.
+- **Files.** `ru-check` and `ru-score` are instructed never to write files; in Claude Code (except the build for the Claude directory) the file-writing tools are also removed from them, see [docs/read-only-enforcement.md](docs/read-only-enforcement.md). `ru-text` returns the corrected text and
+  changes a file only when you ask it to.
 
-All plugin functionality runs entirely locally within your AI coding assistant. The plugin provides knowledge that the assistant reads from local files. No data leaves your machine.
+## What the skill does not do
+
+- collect, store or send personal data;
+- make network requests;
+- track usage, run analytics or telemetry, or set cookies;
+- require an account or a login.
+
+## The website
+
+[ru-text.org](https://ru-text.org) is a static site served by GitHub Pages. GitHub processes visit data under the
+[GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+The site has a counter of our own. It counts actions, not people: how many times a day each of eight events happened.
+
+- **A visit to the site** and where you came from: directly, from Google, Yandex, Bing, GitHub, ChatGPT, Claude, Telegram, Habr or from
+  another site. The address of that page is not sent.
+- **The answer to “Where do you write?”**: ChatGPT, Claude, a chat (Alice, GigaChat, DeepSeek), an agent (Claude Code, Codex, Cursor)
+  or another program.
+- **Copying with a button** and the place of the button: under one of these answers or in another part of the page. The copied text is
+  not sent.
+- **Going** to the ru-text card in ChatGPT or to the plugins page in Claude.
+- **Going** to the page of a ru-text release on GitHub.
+- **A press** on an email address or on Telegram.
+- **The answer “Yes”** to the question “Does it match?”.
+- **The answer “No”** to it, or a hint you opened, with the reason: the card did not open, the menu has no such item, the program is old,
+  the answer does not match, another reason.
+
+The last two come with your answer to “Where do you write?”, and every event with the page of the site and the language of the page.
+There is nothing else in an event: no name, nothing about your device, no text you are proofreading. The counter sets no cookies, gives
+you no number and writes nothing into your browser, so two actions of one person cannot be linked.
+
+The event goes to our address go.ru-text.org on the Cloudflare network. Like any host, Cloudflare sees the IP address of the request
+and what the browser says about itself, and handles this under its own [privacy policy](https://www.cloudflare.com/privacypolicy/).
+We record neither: the address is needed for a minute, to cut off a flood of requests. All we keep is totals for a day. They are kept
+for two years.
+
+**How to refuse.** Turn on Do Not Track or Global Privacy Control in your browser, and the site will send nothing. Without JavaScript the
+counter is silent too.
+
+The publisher, Individual Entrepreneur Arseniy Sergeevich Kamyshev, is responsible for the counter. Questions:
+[support@ru-text.org](mailto:support@ru-text.org).
+
+## Children
+
+Neither the skill nor the site keeps data about people, children included.
+
+## Changes
+
+The date above marks the current version. Every change is in the public history of the
+[repository](https://github.com/talkstream/ru-text/commits/main/PRIVACY_POLICY.md).
 
 ## Contact
 
-If you have privacy concerns, please open an issue on the [GitHub repository](https://github.com/talkstream/ru-text) or contact [nafigator@gmail.com](mailto:nafigator@gmail.com).
+[support@ru-text.org](mailto:support@ru-text.org) or an
+[issue on GitHub](https://github.com/talkstream/ru-text/issues). Security reports go to
+[security@ru-text.org](mailto:security@ru-text.org); see [SECURITY.md](SECURITY.md).
