@@ -1,13 +1,14 @@
 # Privacy Policy
 
-**Last updated:** 26 December 2026 · [Русская версия](PRIVACY_POLICY.ru.md)
+**Last updated:** 29 December 2026 · [Русская версия](PRIVACY_POLICY.ru.md)
 
 **Publisher:** Arseniy Kamyshev (Individual Entrepreneur Arseniy Sergeevich Kamyshev), the author of ru-text.
 
 ## In short
 
-ru-text is a Russian proofreading skill for AI agents: Markdown files with instructions and reference files. It has no server, no account
-and no analytics, and its publisher receives none of your data. The text you give the agent is read by
+ru-text is a Russian proofreading skill for AI agents: Markdown files with instructions and reference files. The skill has no server, no account
+and no analytics, and through it the publisher receives none of your data. The ru-text server and the check on the site have
+[a policy of their own](https://ru-text.org/en/service/privacy/). The text you give the agent is read by
 the AI product you use the skill in, and that product's own privacy policy applies to it.
 
 ## What ru-text is
@@ -42,6 +43,10 @@ as code, opens a network connection or stores data.
 [ru-text.org](https://ru-text.org) is a static site served by GitHub Pages. GitHub processes visit data under the
 [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
+On the page “Check a paragraph” the text you have pasted goes to the server of ru-text when you press “Check”. Before that, when you touch
+the field, a request for a pass goes there, with no text in it. What happens to them is said in the [policy of the
+service](https://ru-text.org/en/service/privacy/). No other page of the site sends your texts anywhere.
+
 The site has a counter of our own. It counts actions, not people: how many times a day each of eight events happened.
 
 - **A visit to the site** and where you came from: directly, from Google, Yandex, Bing, GitHub, ChatGPT, Claude, Telegram, Habr or from
@@ -66,7 +71,7 @@ and what the browser says about itself, and handles this under its own [privacy 
 We record neither: the address is needed for a minute, to cut off a flood of requests. All we keep is totals for a day. They are kept
 for two years.
 
-**How to refuse.** Turn on Do Not Track or Global Privacy Control in your browser, and the site will send nothing. Without JavaScript the
+**How to refuse.** Turn on Do Not Track or Global Privacy Control in your browser, and the counter will send nothing. Without JavaScript the
 counter is silent too.
 
 The publisher, Individual Entrepreneur Arseniy Sergeevich Kamyshev, is responsible for the counter. Questions:
@@ -74,7 +79,7 @@ The publisher, Individual Entrepreneur Arseniy Sergeevich Kamyshev, is responsib
 
 ## Children
 
-Neither the skill nor the site keeps data about people, children included.
+Neither the skill nor the counter of the site keeps data about people, children included. What the server keeps is said in its own policy.
 
 ## Changes
 

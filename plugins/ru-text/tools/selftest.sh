@@ -52,40 +52,102 @@ bad()  { fail=$((fail + 1)); printf '  FAIL  %s\n' "$1"; }
 # as a passing one, and must never be invisible. §No silent caps.
 skip() { skipped=$((skipped + 1)); printf '  skip  %s\n' "$1"; }
 
-# fresh_copy — a self-contained repository slice: corpus, tools and baseline, all writable
-fresh_copy() {
-  d=$(mktemp -d "$TMPROOT/case.XXXXXX")
+# ── the tree a case corrupts ──────────────────────────────────────────────────
+# One template a run, and one folder that is brought back to it before every case. Every case used to
+# get a folder of its own: 260 times a run 301 files were copied, a git repository was made, and in the
+# end all of it was deleted. That was a quarter of the time of this suite and nineteen of every twenty
+# file events it caused (29.12.2026).
+
+# build_template <empty folder> — a self-contained repository slice: corpus, tools and baseline, all
+# writable. Nothing here is allowed to fail in silence: a template short of a file would redden the
+# cases below for a reason that no case is about.
+build_template() {
   # The WHOLE skills tree, not just references/ and SKILL.md. The baseline counts atoms in
   # skills/ru-text/agents/*.yaml too, so a copy missing them starts eight atoms short and
   # any no-loss gate run against it fails for a reason that has nothing to do with the case.
-  cp -R "$ROOT/skills" "$d/skills"
-  cp -R "$ROOT/tools" "$d/tools"
+  cp -R "$ROOT/skills" "$1/skills"
+  cp -R "$ROOT/tools" "$1/tools"
   # Everything a checker reads has to be in the copy, or gates.sh fails inside a case for a
   # reason the case is not about. This list grows when a checker learns to read a new file:
-  # check-version.sh added the manifests and the two READMEs. Missing files are copied
-  # silently rather than fatally — a case may deliberately be run against a partial tree.
-  cp -R "$ROOT/.claude-plugin" "$ROOT/.codex-plugin" "$ROOT/.cursor-plugin" "$d/" 2>/dev/null || true
-  mkdir -p "$d/.claude"
+  # check-version.sh added the manifests and the two READMEs. A file of the list that is gone from
+  # the repository stops the run here, by its name.
+  cp -R "$ROOT/.claude-plugin" "$ROOT/.codex-plugin" "$ROOT/.cursor-plugin" "$1/"
+  mkdir -p "$1/.claude"
   # LICENSE and the policy files joined with check-listing.sh (item 11 wants a LICENSE; the
   # release-tree builder copies the rest).
   for f in gemini-extension.json openclaw.plugin.json README.md README.en.md INSTALL.md INSTALL.en.md .claude/CLAUDE.md \
            LICENSE SECURITY.md SUPPORT.md PRIVACY_POLICY.md PRIVACY_POLICY.ru.md TERMS.md TERMS.ru.md \
            TRADEMARKS.md TRADEMARKS.ru.md; do
-    [ -f "$ROOT/$f" ] && cp "$ROOT/$f" "$d/$f" 2>/dev/null
+    cp "$ROOT/$f" "$1/$f"
   done
-  cp -R "$ROOT/notion" "$d/notion" 2>/dev/null || true
+  cp -R "$ROOT/notion" "$1/notion"
   # docs/ joined the list when the roadmaps stopped being exempt from the tell sweep: two of
   # them state the count in the present tense, so they are consumers, and a copy without them
   # fails every case with «does not say» — a failure about the fixture, not about the case.
-  cp -R "$ROOT/docs" "$d/docs" 2>/dev/null || true
+  cp -R "$ROOT/docs" "$1/docs"
   # The images the manifests point at. check-assets.sh reads them, and a copy without them
   # reports every reference as missing — a failure about the fixture, not about the case.
-  cp -R "$ROOT/assets" "$d/assets" 2>/dev/null || true
+  cp -R "$ROOT/assets" "$1/assets"
   # A repository, not just a directory: check-dogfood walks `git ls-files`, so a copy that
-  # is not one fails inside every case for a reason no case is about.
-  ( cd "$d" && git init -q . && git add -A ) >/dev/null 2>&1 || true
-  printf '%s' "$d"
+  # is not one fails inside every case for a reason no case is about. Its objects go into one pack:
+  # loose, they are two hundred and forty more files to compare before every case.
+  ( cd "$1" && git init -q . && git add -A && git repack -adq )
 }
+
+# own_copy <tree> — prints a new folder that holds the tree: for a copy that lives next to another one.
+own_copy() {
+  if own=$(mktemp -d "$TMPROOT/own.XXXXXX") && cp -R "$1/." "$own/"; then printf '%s' "$own"; return 0; fi
+  echo "selftest: no copy of $1 was made" >&2
+  return 1
+}
+
+# put_back <tree> <folder> [rsync options] — makes the folder the tree again, .git and all. By bytes, not
+# by size and time: a case can change a byte and leave both as they were.
+WAY_BACK='-ac --delete'
+put_back() {
+  mkdir -p "$2" && rsync ${3:-$WAY_BACK} "$1/" "$2/" >&2 && return 0
+  echo "selftest: $2 was not brought back to $1" >&2
+  return 1
+}
+
+# hand_out <tree> <folder> — brings the folder back to the tree and prints it. If that fails it prints
+# nothing and fails, `d=$(fresh_copy)` fails with it, and set -e ends the run: a folder that did not come
+# back never reaches a case. Without rsync every case gets a new copy, as it used to.
+hand_out() {
+  if [ "$rsync_here" -eq 0 ]; then own_copy "$1"; return; fi
+  put_back "$1" "$2" || return 1
+  printf '%s' "$2"
+}
+fresh_copy() { hand_out "$TEMPLATE" "$TMPROOT/case"; }
+
+# same_tree <tree> <tree> — names, kinds, modes and bytes of everything, .git included; prints what differs
+same_tree() {
+  python3 -I - "$1" "$2" <<'PY'
+import os, stat, sys
+def tree(top):
+    seen = {}
+    for folder, dirs, files in os.walk(top):
+        for path in [folder] + [os.path.join(folder, name) for name in dirs + files]:
+            mode = os.lstat(path).st_mode
+            body = os.readlink(path) if stat.S_ISLNK(mode) else open(path, "rb").read() if stat.S_ISREG(mode) else None
+            seen[os.path.relpath(path, top)] = (mode, body)
+    return seen
+a, b = tree(sys.argv[1]), tree(sys.argv[2])
+differ = sorted(path for path in set(a) | set(b) if a.get(path) != b.get(path))
+print("\n".join(differ))
+sys.exit(1 if differ or not a else 0)
+PY
+}
+
+rsync_here=1
+command -v rsync >/dev/null 2>&1 || { rsync_here=0; note "rsync is not here: every case gets a new copy of the tree, which is slower"; }
+# `git commit` leaves `git maintenance` running behind it. In a folder of its own it was in nobody's way;
+# in the one folder it could still be at work when the next case is handed the tree. Off for every git below.
+n=${GIT_CONFIG_COUNT:-0}
+export "GIT_CONFIG_COUNT=$((n + 1))" "GIT_CONFIG_KEY_$n=maintenance.auto" "GIT_CONFIG_VALUE_$n=false"
+TEMPLATE=$TMPROOT/template
+mkdir -m 700 "$TEMPLATE"
+build_template "$TEMPLATE"
 
 # expect_fail <case-name> <substring the output must contain> <dir>
 # Runs check-frozen against the prepared copy and asserts it fails FOR THAT REASON.
@@ -103,6 +165,115 @@ expect_fail() {
     printf '%s\n' "$out" | sed 's/^/        /'
   fi
 }
+
+printf 'selftest: the folder a case is handed\n'
+
+# Every case below is handed the same folder, so what one of them leaves in it must be gone before the
+# next. Ten things a case can leave, each put back. Then five ways back that are broken, each noticed by
+# the one of the ten it is blind to: without them the ten could pass over a way back that does nothing.
+
+# handed_back <the case> — is the folder the template? A folder that is not is taken out of the way and a
+# true copy is put in its place, so that the next of the ten does not answer for this one.
+handed_back() {
+  if out=$(same_tree "$TEMPLATE" "$d"); then ok "$1"; return 0; fi
+  bad "$1 — it is not, and these differ:"
+  printf '%s\n' "$out" | sed 's/^/        /'
+  mv "$d" "$TMPROOT/not-the-template.$fail"
+  mv "$(own_copy "$TEMPLATE")" "$TMPROOT/case"
+}
+spoil() { # spoil <what a case leaves> <folder>
+  t=$2/skills/ru-text/references/typography.md
+  case $1 in
+    'a file that grew') printf 'x\n' >> "$2/README.md" ;;
+    'a rewritten file') perl -i -pe 's/R1\./R2./' "$t" ;;
+    'a changed byte, with the size and the time as they were')
+      touch -r "$t" "$TMPROOT/when"; perl -e 'open F, "+<", $ARGV[0] or die; print F q(@)' "$t"; touch -r "$TMPROOT/when" "$t" ;;
+    'files of its own') mkdir -p "$2/many/deep"; : > "$2/many/deep/f"; : > "$2/skills/.DS_Store" ;;
+    'an empty folder') mkdir "$2/empty" ;;
+    'a renamed file') mv "$2/LICENSE" "$2/gone.txt" ;;
+    'a changed mode') chmod -x "$2/tools/gates.sh" ;;
+    'a folder that is no repository') mv "$2/.git" "$2/.git-disabled" ;;
+    'a file out of the index') git -C "$2" update-index --force-remove skills/ru-text/SKILL.md ;;
+    'a commit') ( cd "$2" && printf 'x\n' >> README.md && git add -A && git -c user.name=selftest -c user.email=selftest@example.org -c commit.gpgsign=false commit -qm x ) ;;
+    *) echo "selftest: spoil does not know «$1»" >&2; return 1 ;;
+  esac
+}
+d=$(fresh_copy); handed_back "the first folder that is handed out is the template"
+for left in 'a file that grew' 'a rewritten file' 'a changed byte, with the size and the time as they were' \
+            'files of its own' 'an empty folder' 'a renamed file' 'a changed mode' \
+            'a folder that is no repository' 'a file out of the index' 'a commit'; do
+  d=$(fresh_copy); spoil "$left" "$d"
+  if same_tree "$TEMPLATE" "$d" >/dev/null; then
+    bad "$left — nothing was changed, so this case proves nothing"
+    continue
+  fi
+  d=$(fresh_copy); handed_back "gone before the next case: $left"
+done
+
+broken_way() { # broken_way <what is wrong with it> <its rsync options> <what a case leaves>
+  d=$(fresh_copy); spoil "$3" "$d"; put_back "$TEMPLATE" "$d" "$2"
+  if same_tree "$TEMPLATE" "$d" >/dev/null; then
+    bad "a way back that $1 went unnoticed over $3"
+  else
+    ok "a way back that $1 is noticed, by $3"
+  fi
+}
+if [ "$rsync_here" -eq 1 ]; then
+  broken_way "puts nothing back" '-acn --delete' 'a file that grew'
+  broken_way "leaves what a case added" '-ac' 'files of its own'
+  broken_way "looks at size and time" '-a --delete' 'a changed byte, with the size and the time as they were'
+  broken_way "leaves .git alone" '-ac --delete --exclude=.git/' 'a file out of the index'
+  broken_way "leaves the modes alone" '-ac --no-perms --delete' 'a changed mode'
+else
+  skip "rsync is not here: the five broken ways back were not tried"
+fi
+
+if out=$(hand_out "$TMPROOT/no-such-tree" "$TMPROOT/case" 2>/dev/null) || [ -n "$out" ]; then
+  bad "a folder that was not brought back was handed out all the same"
+else
+  ok "a folder that was not brought back is not handed out"
+fi
+own=$(rsync_here=0; hand_out "$TEMPLATE" "$TMPROOT/case")
+if [ "$own" != "$TMPROOT/case" ] && out=$(same_tree "$TEMPLATE" "$own"); then
+  ok "without rsync a case gets a new folder with the same tree"
+else
+  bad "without rsync a case got $own, and it is not the tree:"
+  printf '%s\n' "$out" | sed 's/^/        /'
+fi
+
+d=$(fresh_copy)
+if out=$(GIT_TRACE=1 git -C "$d" -c user.name=selftest -c user.email=selftest@example.org -c commit.gpgsign=false commit -qm x 2>&1) \
+   && ! printf '%s' "$out" | grep -qE 'run_command: git (maintenance|gc) '; then
+  ok "a commit in the folder leaves no git at work behind it"
+else
+  bad "a commit in the folder failed, or left a git at work behind it"
+  printf '%s\n' "$out" | grep -E 'run_command|fatal|error' | sed 's/^/        /'
+fi
+
+# One folder, one name. A second name would be the same folder again and not a second tree: a case that
+# needs two at once takes the other from own_copy. And the call stands alone, or its failure is swallowed.
+one_name() { # one_name <the function, without its _copy> <the only variable it goes to>
+  out=$(python3 -I - "$ROOT/tools/selftest.sh" "$1_copy" "$2" <<'PY'
+import re, sys
+path, name, var = sys.argv[1:]
+right = 0
+for n, line in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
+    if line.lstrip().startswith("#"): continue
+    here = len(re.findall(r"(?:^|;|\bdo|\bthen|\belse)\s*%s=\$\(%s\)\s*(?=;|$)" % (var, name), line))
+    right += here
+    if len(re.findall(r"\b%s\b(?!\(\))" % name, line)) > here: print("%d: %s" % (n, line.strip()))
+if not right: print("no call was found: this case looks in the wrong place")
+PY
+)
+  if [ -z "$out" ]; then
+    ok "$1_copy goes to \$$2 and to nothing else"
+  else
+    bad "$1_copy must stand alone, as $2=\$($1_copy):"
+    printf '%s\n' "$out" | sed 's/^/        /'
+  fi
+}
+one_name fresh d
+one_name rel r
 
 printf 'selftest: check-frozen.sh\n'
 
@@ -1461,7 +1632,19 @@ d=$(fresh_copy)
 printf 'scratch\n' > "$d/skills/ru-text/references/scratch.md"
 expect_build "a dirty tree refuses a real build" "working tree is dirty" "$d" build
 
+# --check is a gate, and a gate takes nothing away: it used to delete the assets of a real build.
+d=$(fresh_copy); mkdir "$d/dist"; printf 'an asset\n' > "$d/dist/ru-text-skill.zip"
+if (cd "$d" && ./tools/build-release.sh --check >/dev/null 2>&1) && [ "$(cat "$d/dist/ru-text-skill.zip" 2>/dev/null)" = 'an asset' ]; then
+  ok "--check leaves the dist/ of a real build as it is"
+else
+  bad "--check took away the dist/ of a real build, or did not pass"
+fi
+
 printf 'selftest: gates.sh\n'
+
+# gates.sh remembers a green run (tools/gates-record.py). The records of this suite lie in a folder of this
+# run: the real ones are neither read, nor written, nor taken back here.
+export GATES_RECORDS="$TMPROOT/records"
 
 # gates.sh calls this file, so a case that ran it unmodified would re-enter the selftest
 # forever. The copy's selftest is replaced by a stub whose exit code the case chooses:
@@ -1642,6 +1825,242 @@ if [ -f "$CI" ]; then
     bad "baseline pin differs: gates.sh $path_local $pin_local / CI $path_ci $pin_ci"
   fi
 fi
+
+# ── a folder that has passed is not run again ─────────────────────────────────
+# Every case is a way for that promise to go wrong.
+gates_of() { # gates_of <folder> [NAME=value ...] — $out is what its gates said, $st is their code
+  gd=$1; shift
+  out=$(env -u CI -u GATES_FULL "$@" "$gd/tools/gates.sh" 2>&1) && st=0 || st=$?
+}
+committed() { # committed <folder> — only a folder with everything committed has a state
+  git -C "$1" add -A && git -C "$1" -c user.name=selftest -c user.email=selftest@example.org -c commit.gpgsign=false commit -qm copy
+}
+record_of() { # record_of <folder> <arguments of gates-record.py>
+  gd=$1; shift
+  env -u CI python3 -I "$gd/tools/gates-record.py" "$@"
+}
+stood() { # stood <case> — the gates believed the record and ran nothing
+  if [ "$st" -eq 0 ] && printf '%s' "$out" | grep -qE '^gates: NOT RUN — .* [0-9:]{5} ' && ! printf '%s' "$out" | grep -qE '^(selftest:|gates: ok)'; then
+    ok "$1"
+  else
+    bad "$1 — the gates went, or did not say that they stood"
+    printf '%s\n' "$out" | tail -5 | sed 's/^/        /'
+  fi
+}
+went() { # went <case> [needle] — the gates ran, and were red for the reason that is in the tree
+  if [ "$st" -ne 0 ] && printf '%s' "$out" | grep -qF "${2:-gates: FAIL — selftest}"; then
+    ok "$1"
+  else
+    bad "$1 — a record hid a red tree, or it was red for another reason (wanted: ${2:-gates: FAIL — selftest})"
+    printf '%s\n' "$out" | tail -5 | sed 's/^/        /'
+  fi
+}
+
+d=$(fresh_copy); stub_selftest "$d" 0; printf 'stray/\n' > "$d/.gitignore"; committed "$d"
+git init -q "$TMPROOT/caller"      # its git hook calls the gates, and gives them its GIT_DIR
+gates_of "$d" GIT_DIR="$TMPROOT/caller/.git"
+if [ "$st" -eq 0 ] && printf '%s' "$out" | grep -qx 'gates: PASS'; then ok "a committed copy passes, and is run"; else bad "a committed copy FAILS — the cases of the record mean nothing"; printf '%s\n' "$out" | tail -5 | sed 's/^/        /'; fi
+if [ -z "$(git -C "$TMPROOT/caller" for-each-ref)$(git -C "$TMPROOT/caller" ls-files)" ]; then
+  ok "the gates leave alone the repository whose git hook calls them"
+else
+  bad "a selftest made its commits in the repository whose git hook called the gates"
+fi
+gates_of "$d"; stood "a folder that has passed is not run again, and the gates say when it passed"
+# 25.12.2026: the same commit was green in one folder and red in another, where a manifest that git ignores
+# named a picture that was not there.
+mkdir -p "$d/stray/.claude-plugin"; printf '{"icon": "./assets/absent.png"}\n' > "$d/stray/.claude-plugin/plugin.json"
+gates_of "$d"; went "a stray manifest that git ignores is seen by the gates, though the commit has passed" "missing file: stray/.claude-plugin/plugin.json.icon -> ./assets/absent.png"
+
+# From here on the tree is red: its selftest fails. When it is told to, it first waits, or leaves a record of
+# this folder, as another run of the same folder would.
+d=$(fresh_copy); printf 'stray/\n.claude/worktrees/\n' > "$d/.gitignore"; mkdir "$d/.claude/worktrees"
+cat > "$d/tools/selftest.sh" <<'STUB'
+#!/bin/sh
+if [ -n "${WAIT:-}" ]; then : > "$WAIT"; i=0; while [ ! -e "$WAIT.over" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i + 1)); done; fi
+if [ -n "${ANOTHER:-}" ]; then cp "$ANOTHER" "$ANOTHER_TO"; fi
+echo 'selftest: 1 passed, 1 failed'
+exit 1
+STUB
+committed "$d"
+gates_of "$d" GATES_RECORDS="$TMPROOT/records-red"
+if [ "$st" -ne 0 ] && [ ! -e "$TMPROOT/records-red" ]; then ok "a red run leaves no record"; else bad "a red run left a record, or was not red"; fi
+
+# A record says of the red tree that it has passed, so the code of the gates tells whether they ran. A red run
+# takes the record back, so every case is given it anew. What a case has changed is undone after it.
+GATES_RECORDS=$TMPROOT/records-of-a-red-tree
+vouch() { # a record of $d as it lies; $f is its file, $w is the state
+  w=$(record_of "$d" state); record_of "$d" write "$w" 'selftest: 1 passed, 0 failed'
+  f=$(ls "$GATES_RECORDS"/*); cp "$f" "$TMPROOT/record"
+}
+given() { cp "$TMPROOT/record" "$f"; gates_of "$d" "$@"; }
+vouch
+given; stood "a record is believed while nothing has changed"
+printf 'x\n' >> "$d/README.md"
+given; went "a changed file: the gates run"
+git -C "$d" checkout -q -- README.md
+git -C "$d" update-index --force-remove SUPPORT.md
+given; went "a file out of the index: the gates run"
+git -C "$d" add SUPPORT.md
+git -C "$d" update-index --assume-unchanged README.md
+given; went "a file hidden from git status: the gates run"
+git -C "$d" update-index --no-assume-unchanged README.md
+printf 'x\n' > "$d/new.txt"
+given; went "a new file that git does not track: the gates run"
+mv "$d/new.txt" "$TMPROOT/new.txt"
+mkdir "$d/stray"; printf '{}\n' > "$d/stray/x.json"
+given; went "a new file that git ignores: the gates run"
+mv "$d/stray" "$TMPROOT/stray"
+mkdir "$d/tools/golden/99-empty"
+given; went "a new empty folder, which git never names: the gates run"
+rmdir "$d/tools/golden/99-empty"
+printf 'README.md binary\n' > "$d/.git/info/attributes"
+given; went "an attribute in .git/info, which can hide a file from check-private.sh: the gates run"
+mv "$d/.git/info/attributes" "$TMPROOT/attributes"
+task=$d/.claude/worktrees/task
+git init -q "$task"; printf '{}\n' > "$task/x.json"
+given; stood "another checkout under .claude/ is not looked into: the record is still believed"
+mv "$task/.git" "$TMPROOT/task.git"; printf 'gitdir: elsewhere\n' > "$task/.git"
+given; went "a folder under .claude/ whose .git leads nowhere is no checkout to git: the gates run"
+mv "$task/.git" "$TMPROOT/task.nowhere"
+given; went "a folder under .claude/ without a .git: the gates run"
+mv "$task" "$TMPROOT/task"
+given GATES_FULL=1; went "GATES_FULL=1: the gates run"
+gates_of "$d"; went "a red run takes back the record of a green one: the next one runs too"
+given GATES_FULL=0; went "any other word in GATES_FULL: the gates run"
+given GATES_FULL=1 ANOTHER="$TMPROOT/record" ANOTHER_TO="$f"
+gates_of "$d"; went "a red run takes back the record that another run left while it was at work"
+cp "$TMPROOT/record" "$f"; out=$(env -u GATES_FULL CI=true "$d/tools/gates.sh" 2>&1) && st=0 || st=$?
+went "in CI: the gates run"
+for s in TERM:130 KILL:137; do
+  cp "$TMPROOT/record" "$f"; wait_at=$TMPROOT/wait-${s%:*}
+  env -u CI GATES_FULL=1 WAIT="$wait_at" TMPDIR="$TMPROOT" "$d/tools/gates.sh" >/dev/null 2>&1 &
+  i=0; while [ ! -e "$wait_at" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i + 1)); done
+  kill -"${s%:*}" $!; : > "$wait_at.over"; { wait $! && st=0 || st=$?; } 2>/dev/null
+  if [ -e "$wait_at" ] && [ "$st" -eq "${s#*:}" ] && [ ! -e "$f" ]; then
+    ok "a run that is stopped by ${s%:*} takes back the record of a green one"
+  else
+    bad "a run stopped by ${s%:*} ended with $st (wanted: ${s#*:}), or left a record behind it"
+  fi
+done
+
+# the record itself
+aged() { # aged <seconds> — the good record, older by so much
+  python3 -I -c '
+import re, sys
+text = open(sys.argv[1], encoding="ascii").read()
+print(re.sub(r"(?<= passed at )\d+", lambda m: str(int(m[0]) - int(sys.argv[2])), text), end="")' "$TMPROOT/record" "$1" > "$f"
+}
+aged $((6 * 86400)); gates_of "$d"; stood "a record six days old is believed"
+aged $((7 * 86400 + 1)); gates_of "$d"; went "a record older than seven days: the gates run"
+aged -3600; gates_of "$d"; went "a record from the future: the gates run"
+head -c 100 "$TMPROOT/record" > "$f"; gates_of "$d"; went "a torn record: the gates run"
+printf 'gates: PASS\n' > "$f"; gates_of "$d"; went "a record of another shape: the gates run"
+given; stood "after all of that the good record is still believed"
+mv "$d" "$TMPROOT/elsewhere"
+gates_of "$TMPROOT/elsewhere"; went "the same files in another folder: the gates run"
+mv "$TMPROOT/elsewhere" "$d"
+
+# The programs, and what else lies outside the folder. A stand-in is the real program in everything but its
+# version, which it can be told. MOCK-JUSTIFY: a second macOS, python3, git or claude is not at hand.
+told=$TMPROOT/told; home=$TMPROOT/home; mkdir "$told" "$home"
+for t in sw_vers python3 git claude dash; do
+  { printf '%s\n' '#!/bin/sh' 'case "${1:---version}" in --version|-VV) [ ! -f "$0.says" ] || exec cat "$0.says" ;; esac'
+    printf 'exec "%s" "$@"\n' "$(command -v "$t" || command -v true)"; } > "$told/$t"
+  chmod +x "$told/$t"
+done
+printf '[core]\n\tattributesFile = ~/attributes\n' > "$home/.gitconfig"; mkdir -p "$home/xdg/git"
+there() { given PATH="$told:$PATH" HOME="$home" XDG_CONFIG_HOME="$home/xdg" "$@"; }
+printf 'hidden.txt\n' >> "$d/.git/info/exclude"; printf 'x\n' > "$d/hidden.txt"
+( PATH="$told:$PATH"; HOME=$home; XDG_CONFIG_HOME=$home/xdg; export HOME XDG_CONFIG_HOME; vouch )
+there; stood "a record is believed while every program is what it was"
+for t in sw_vers python3 git claude; do
+  printf '%s 99.0\n' "$t" > "$told/$t.says"
+  there; went "another version of $t: the gates run"
+  mv "$told/$t.says" "$told/$t.said"
+done
+cp -p "$told/dash" "$told/dash.was"; printf '# another build\n' >> "$told/dash"
+there; went "another dash: the gates run"
+mv "$told/dash.was" "$told/dash"
+chmod +x "$d/hidden.txt"
+there; went "another mode of a file that git does not track: the gates run"
+chmod -x "$d/hidden.txt"
+cp "$d/.git/info/exclude" "$TMPROOT/exclude"; : > "$d/.git/info/exclude"
+there; went "a file that git ignored and now sees, by a rule outside the folder: the gates run"
+cp "$TMPROOT/exclude" "$d/.git/info/exclude"
+printf 'README.md binary\n' > "$home/attributes"
+there; went "an attribute in the core.attributesFile of the user: the gates run"
+mv "$home/attributes" "$home/attributes.was"; printf '*.avif\n' > "$home/xdg/git/ignore"
+there; went "a line in the ignore file of the user, which the copies obey: the gates run"
+mv "$home/xdg/git/ignore" "$home/ignore"; cp "$home/.gitconfig" "$home/gitconfig.was"; printf '\texcludesFile = ~/ignore\n' >> "$home/.gitconfig"
+there; went "the same line by core.excludesFile: the gates run"
+mv "$home/gitconfig.was" "$home/.gitconfig"
+there GIT_ATTR_NOSYSTEM=1; went "the attributes of the system no longer read: the gates run"
+there; stood "with the programs and the rules as they were the record is believed again"
+browser=$home/Library/Caches/ms-playwright/chromium_headless_shell-0/chrome-headless-shell-x
+mkdir -p "$browser"; printf '#!/bin/sh\n' > "$browser/chrome-headless-shell"; chmod +x "$browser/chrome-headless-shell"
+there; went "another browser for build-og.sh: the gates run"
+
+# The commit. The bytes on the disk are the same before and after the first of the two, and git status is clean.
+mkdir "$d/stray"; printf 'x\n' > "$d/stray/notes.md"; vouch
+given; stood "a record of the folder as it is now is believed"
+git -C "$d" add -f stray/notes.md; committed "$d"
+given; went "a file that git ignored, committed by force: the gates run"
+vouch; printf 'x\n' >> "$d/README.md"; committed "$d"
+given; went "another commit: the gates run"
+
+# The script on its own: the changes it names, the doubts it has, the runs it does not remember.
+was=$(record_of "$d" state --print); printf 'x\n' > "$d/new.txt"; now=$(record_of "$d" state --print)
+if printf '%s\n' "$now" | grep -qx "untracked 'new.txt'" && [ "$(printf '%s\n%s\n' "$was" "$now" | sort | uniq -u | grep -c new.txt)" -eq 2 ]; then
+  ok "state --print names the file that has changed the state"
+else
+  bad "state --print does not name the file that has changed the state"
+fi
+mv "$d/new.txt" "$TMPROOT/new.txt"
+refused() { # refused <case> <what the script must say> — $out and $st are of a call that had to be refused
+  if [ "$st" -ne 0 ] && [ ! -e "$TMPROOT/records-none" ] && printf '%s' "$out" | grep -qF "$2"; then ok "$1"; return 0; fi
+  bad "$1 — it was not refused, or for another reason (wanted: $2)"; printf '%s\n' "$out" | tail -3 | sed 's/^/        /'
+  [ ! -e "$TMPROOT/records-none" ] || mv "$TMPROOT/records-none" "$TMPROOT/records-none.$fail"   # the next case does not answer for it
+}
+asked() { out=$(record_of "$d" state 2>&1) && st=0 || st=$?; }
+printf 'x\n' >> "$d/README.md"
+asked; refused "a changed file is a doubt, and not a state of its own" "a tracked file is changed or staged"
+git -C "$d" checkout -q -- README.md
+ln -s "$TMPROOT/new.txt" "$d/stray/link"
+asked; refused "a link that leads out of the folder is a doubt" "that was not read here"
+mv "$d/stray/link" "$TMPROOT/link"; git init -q "$task"; printf '{}\n' > "$task/x.json"; ln -s ../.claude/worktrees/task/x.json "$d/stray/x.json"
+asked; refused "a link into another checkout under .claude/ is a doubt" "that was not read here"
+mv "$d/stray/x.json" "$TMPROOT/x.json"; mv "$task" "$TMPROOT/task.again"; mkfifo "$d/pipe"
+asked; refused "something that is neither a file nor a folder is a doubt, and is not opened" "pipe is neither a file"
+mv "$d/pipe" "$TMPROOT/pipe"; printf '#!/bin/sh\nexit 1\n' > "$told/git"
+out=$(PATH="$told:$PATH" record_of "$d" state 2>&1) && st=0 || st=$?; refused "a program that does not answer is a doubt" "no answer from git"
+
+begin() { w=$(record_of "$d" state); }   # a run begins; what follows happens while it is at work
+end_of_run() { out=$(GATES_RECORDS="$TMPROOT/${2:-records-none}" record_of "$d" write "$w" "${1:-selftest: 9 passed, 0 failed}" 2>&1) && st=0 || st=$?; }
+begin; end_of_run 'selftest: 9 passed, 0 failed, 1 skipped'; refused "a run that skipped a case is not remembered" "only a run with every case passed"
+out=$(CI=true GATES_RECORDS="$TMPROOT/records-none" python3 -I "$d/tools/gates-record.py" write "$w" 'selftest: 9 passed, 0 failed' 2>&1) && st=0 || st=$?
+refused "nothing is remembered in CI" "this is CI"
+begin; cp "$d/LICENSE" "$TMPROOT/license"; printf 'x\n' >> "$d/LICENSE"; cp "$TMPROOT/license" "$d/LICENSE"
+end_of_run; refused "a run during which a file was written and put back is not remembered" "LICENSE was written"
+begin; : > "$d/docs/x"; mv "$d/docs/x" "$TMPROOT/x"
+end_of_run; refused "a run during which a file came and went is not remembered" "docs was written, or something came or went in it"
+begin; mv "$d/tools/testdata" "$TMPROOT/testdata"; mv "$TMPROOT/testdata" "$d/tools/testdata"
+end_of_run; refused "a run during which a folder went and came back is not remembered" "tools was written, or something came or went in it"
+begin; : > "$d/x"; mv "$d/x" "$TMPROOT/x"
+end_of_run; refused "a run during which a file came and went in the top folder is not remembered" "the top folder was written, or something came or went in it"
+begin; git -C "$d" update-index --force-remove SUPPORT.md; git -C "$d" add SUPPORT.md
+end_of_run; refused "a run during which a file left the index and came back is not remembered" "git's index was written"
+h=$(git -C "$d" rev-parse HEAD); begin; git -C "$d" update-ref HEAD "$h~1"; git -C "$d" update-ref HEAD "$h"
+end_of_run; refused "a run during which HEAD moved and came back is not remembered" "git's HEAD was written"
+begin; printf 'README.md binary\n' > "$d/.git/info/attributes"; mv "$d/.git/info/attributes" "$TMPROOT/attributes"
+end_of_run; refused "a run during which an attribute came and went in .git/info is not remembered" "git's info was written"
+begin; cp "$d/.git/info/exclude" "$TMPROOT/exclude"; printf '*.md\n' >> "$d/.git/info/exclude"; cp "$TMPROOT/exclude" "$d/.git/info/exclude"
+end_of_run; refused "a run during which an ignore rule was changed and put back is not remembered" "git's exclude was written"
+begin; : > "$d/assets/og/.probe.html"; mv "$d/assets/og/.probe.html" "$TMPROOT/probe"
+end_of_run '' records-og; if [ "$st" -eq 0 ]; then ok "what build-og.sh writes for itself in assets/og is no change"; else bad "what build-og.sh writes for itself keeps every run from being remembered"; printf '%s\n' "$out" | sed 's/^/        /'; fi
+begin; mkdir -p "$TMPROOT/records-two/$(basename "$f").new"   # the one name under which every run used to write
+end_of_run '' records-two; if [ "$st" -eq 0 ]; then ok "a run that writes its record does not meet another one that is writing"; else bad "two runs write their records under one name"; printf '%s\n' "$out" | sed 's/^/        /'; fi
+begin; printf 'x\n' > "$d/new.txt"
+end_of_run; refused "a run that ends over other files than it began with is not remembered" "not what it was when the run began"
 
 printf 'selftest: check-typography.sh\n'
 
@@ -2503,19 +2922,20 @@ printf 'selftest: build-release-tree.sh, check-listing.sh --release\n'
 # The builder reads COMMITTED bytes, so the fixture is built from a committed copy of this working
 # tree (SRC): what is being tested is the tree as it lies on disk, committed in a throwaway repository.
 commit_copy() { ( cd "$1" && git add -A && git -c user.name=selftest -c user.email=selftest@example.org -c commit.gpgsign=false commit -q -m copy ) >/dev/null 2>&1; }
-SRC=$(fresh_copy); commit_copy "$SRC"
+SRC=$(own_copy "$TEMPLATE"); commit_copy "$SRC"
 REL=$(mktemp -d "$TMPROOT/rel.XXXXXX")/tree
 if "$SRC/tools/build-release-tree.sh" "$REL" >"$TMPROOT/build.out" 2>"$TMPROOT/build.err"; then
   ok "build-release-tree.sh builds the current tree"
 else
   bad "build-release-tree.sh FAILED on the current tree"; sed 's/^/        /' "$TMPROOT/build.err"
 fi
+chmod 700 "$REL"   # as the template is, and as mktemp -d makes a folder
 if grep -qF "from commit $(git -C "$SRC" rev-parse HEAD)" "$TMPROOT/build.out"; then
   ok "the builder prints the source commit sha"
 else
   bad "the builder did not print the sha of the commit it built from"; sed 's/^/        /' "$TMPROOT/build.out"
 fi
-rel_copy() { r=$(mktemp -d "$TMPROOT/relcase.XXXXXX"); cp -R "$REL/." "$r/"; printf '%s' "$r"; }
+rel_copy() { hand_out "$REL" "$TMPROOT/relcase"; }
 # release_case <name> <PASS|FAIL> <tree> [needle] — validate is off, it has its own cases below
 release_case() {
   rname=$1; rwant=$2; rtree=$3; rneedle=${4:-}
@@ -2615,7 +3035,7 @@ release_case "an AppleDouble file in the tree is refused (13)" FAIL "$r" "item 1
 # 2 — the tag must peel to HEAD of the SOURCE repository at the same version. The built tree is not a
 # git repository, so the repository it was built from is named with --source.
 ver=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$REL/.claude-plugin/plugin.json" | head -n 1)
-S2=$(fresh_copy); commit_copy "$S2"
+S2=$(own_copy "$TEMPLATE"); commit_copy "$S2"
 gits() { git -C "$S2" -c user.name=selftest -c user.email=selftest@example.org -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
 src_case() { # src_case <name> <PASS|FAIL> <needle> [extra check-listing args]
   sname=$1; swant=$2; sneedle=$3; shift 3
@@ -2630,7 +3050,7 @@ gits tag "v$ver" >/dev/null 2>&1
 src_case "HEAD of the source on the tag of its own version passes (item 2 control)" PASS "" --require-tag
 printf '\n' >> "$S2/README.md"; gits add -A >/dev/null 2>&1; gits commit -q -m two >/dev/null 2>&1
 src_case "a tag at the same version pointing at an older commit of the source is refused (item 2)" FAIL "is not tag v$ver^{}"
-S2=$(fresh_copy); commit_copy "$S2"
+S2=$(own_copy "$TEMPLATE"); commit_copy "$S2"
 src_case "--require-tag with a source that has no tag is refused (item 2)" FAIL "item 2 — no tag v$ver" --require-tag
 if "$ROOT/tools/check-listing.sh" --release "$REL" --no-validate --require-tag 2>&1 | grep -qF "item 2 — --require-tag needs a git source"; then
   ok "--require-tag on a built tree with no --source is an error, not a note (item 2)"
@@ -2733,6 +3153,15 @@ for f in "$REL"/README.md "$REL"/README.en.md "$REL"/SUPPORT.md "$REL"/SECURITY.
   done
 done
 if [ "$dangling" -eq 0 ]; then ok "no relative link in the built top-level documents points outside the tree"; else bad "$dangling dangling relative link(s) in the built documents"; fi
+
+# Whatever the cases above have left, both folders still come back, to the byte.
+d=$(fresh_copy); r=$(rel_copy)
+if out=$(same_tree "$TEMPLATE" "$d" && same_tree "$REL" "$r"); then
+  ok "after every case above the folders still come back to their trees"
+else
+  bad "after the cases above a folder does not come back to its tree:"
+  printf '%s\n' "$out" | sed 's/^/        /'
+fi
 
 if [ "${skipped:-0}" -gt 0 ]; then
   printf 'selftest: %d passed, %d failed, %d skipped\n' "$pass" "$fail" "$skipped"

@@ -55,7 +55,7 @@ the `main` branch by default, so what they install is current.
 npx skills add talkstream/ru-text
 ```
 
-`skills` can pin a version: `npx skills add talkstream/ru-text#v3.0.0 -y` installs exactly that release.
+`skills` can pin a version: `npx skills add talkstream/ru-text#v3.1.0 -y` installs exactly that release.
 
 Without flags it asks which skills to install and into which agents; `-y --all` answers for
 you, and `-g` installs at user level instead of into the project. By default they land in
@@ -135,7 +135,7 @@ and SSH sessions), VS Code and JetBrains.
 **Pin a version.** Add the release number to the address, and no newer versions will arrive:
 
 ```bash
-claude plugin marketplace add talkstream/ru-text#v3.0.0
+claude plugin marketplace add talkstream/ru-text#v3.1.0
 claude plugin install ru-text@ru-text
 ```
 
@@ -176,7 +176,7 @@ served version 2.10.10. The marketplace from this repository gives the latest on
 To pin a version, add `--ref`:
 
 ```bash
-codex plugin marketplace add talkstream/ru-text --ref v3.0.0
+codex plugin marketplace add talkstream/ru-text --ref v3.1.0
 codex plugin add ru-text@ru-text
 ```
 
@@ -281,6 +281,10 @@ npx skillsbd add talkstream/ru-text/ru-text
 The command writes the skill to `<cwd>/.agents/skills/ru-text`, the shared directory from the table above, so
 there is nothing to move. The NeuralDeep
 catalogue pins no version and always installs the current state of `main`.
+
+## The ru-text server: if you want it
+
+The skills work without a network. A server can be connected beside them: a program without a neural network that sets typography, points at bureaucratic wording and looks borrowed words up in the dictionaries. There is nothing to put on your computer. The address of the server, the buttons and the commands for each program are on the page [Connect the ru-text server](https://ru-text.org/en/connect/).
 
 ## What an agent cannot work out for itself
 
