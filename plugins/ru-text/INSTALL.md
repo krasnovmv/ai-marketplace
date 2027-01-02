@@ -55,7 +55,7 @@ Copy-Item -Recurse ru-text\skills\ru-text "$env:USERPROFILE\.agents\skills\ru-te
 npx skills add talkstream/ru-text
 ```
 
-Версию `skills` умеет закреплять: `npx skills add talkstream/ru-text#v3.0.0 -y` поставит именно этот выпуск.
+Версию `skills` умеет закреплять: `npx skills add talkstream/ru-text#v3.1.0 -y` поставит именно этот выпуск.
 
 Без флагов команда спросит, какие навыки и в каких агентов ставить; `-y --all` отвечает
 за вас, `-g` кладёт навыки на уровень пользователя вместо проекта. По умолчанию они
@@ -135,7 +135,7 @@ SSH-сессии), VS Code и JetBrains.
 **Закрепить версию.** Допишите к адресу номер выпуска, и более новые версии не придут:
 
 ```bash
-claude plugin marketplace add talkstream/ru-text#v3.0.0
+claude plugin marketplace add talkstream/ru-text#v3.1.0
 claude plugin install ru-text@ru-text
 ```
 
@@ -175,7 +175,7 @@ codex plugin add ru-text@ru-text
 Чтобы закрепить версию, добавьте `--ref`:
 
 ```bash
-codex plugin marketplace add talkstream/ru-text --ref v3.0.0
+codex plugin marketplace add talkstream/ru-text --ref v3.1.0
 codex plugin add ru-text@ru-text
 ```
 
@@ -281,6 +281,10 @@ npx skillsbd add talkstream/ru-text/ru-text
 Команда кладёт навык в `<текущий каталог>/.agents/skills/ru-text` — это общий каталог из таблицы выше,
 переносить ничего не нужно. Каталог NeuralDeep не закрепляет версии и всегда ставит текущее состояние ветки
 `main`.
+
+## Сервер ru-text: по желанию
+
+Навыки работают без сети. К ним можно подключить сервер: это программа без нейросети, она ставит типографику, показывает канцелярит и сверяет заимствования со словарями. Ставить на компьютер ничего не нужно. Адрес сервера, кнопки и команды для каждой программы — на странице [«Подключить сервер ru-text»](https://ru-text.org/connect/).
 
 ## Что агент не узнает сам
 

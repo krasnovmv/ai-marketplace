@@ -136,13 +136,13 @@
       "name": "pstack",
       "source": "./plugins/pstack",
       "description": "If you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence. Codex port of the Claude Code plugin; skills are shared, tool names resolve via skills/poteto-mode/references/codex-tools.md. Original pstack by Lauren Tan (poteto).",
-      "version": "1.0.3"
+      "version": "1.0.4"
     },
     {
       "name": "ru-text",
       "source": "./plugins/ru-text",
       "description": "Russian text quality for AI agents, when you ask: typography, bureaucratic register, seventeen tells of machine-written text, information style, UX writing, business correspondence. Scores text 0–10. Over 2,000 linguistic atoms.",
-      "version": "3.0.0"
+      "version": "3.1.0"
     },
     {
       "name": "simplify",
